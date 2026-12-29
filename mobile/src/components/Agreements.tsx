@@ -1,11 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SketchBox } from '@/components/sketch';
-import { Card, Note, Problem, useAction } from '@/components/ui';
+import { Card } from '@/components/ui';
 import { t } from '@/i18n';
-import { api } from '@/lib/api';
 import { openPrivacy, openTerms } from '@/lib/legal';
-import { useSession } from '@/lib/session';
 import { CRAYON, HAND, INK, SOFT } from '@/theme';
 
 export function Check({ on, label, onPress, disabled = false }: { on: boolean; label: string; onPress: () => void; disabled?: boolean }) {
@@ -38,58 +36,34 @@ const Link = ({ label, onPress }: { label: string; onPress: () => void }) => (
 export interface Agreed {
   adult: boolean;
   terms: boolean;
-  ai: boolean;
 }
-export const NOTHING_AGREED: Agreed = { adult: false, terms: false, ai: false };
+export const NOTHING_AGREED: Agreed = { adult: false, terms: false };
 export const canJoin = (agreed: Agreed) => agreed.adult && agreed.terms;
 
-/** 가입할 때 받는 동의. 툭AI는 선택이라 따로 고르고, 미리 켜 두지 않는다. */
+export const LegalLinks = () => (
+  <View style={styles.links}>
+    <Link label={t.join.terms} onPress={openTerms} />
+    <Link label={t.join.privacy} onPress={openPrivacy} />
+  </View>
+);
+
+/** 가입할 때 받는 동의. */
 export function Agreements({ value, onChange }: { value: Agreed; onChange: (value: Agreed) => void }) {
   const toggle = (key: keyof Agreed) => onChange({ ...value, [key]: !value[key] });
   return (
     <Card>
       <Check on={value.adult} label={t.join.age} onPress={() => toggle('adult')} />
       <Check on={value.terms} label={t.join.termsCheck} onPress={() => toggle('terms')} />
-      <View style={styles.links}>
-        <Link label={t.join.seeTerms} onPress={openTerms} />
-        <Link label={t.join.seePrivacy} onPress={openPrivacy} />
-      </View>
-      <View style={styles.line} />
-      <Check on={value.ai} label={t.join.aiCheck} onPress={() => toggle('ai')} />
-      <AiNotice />
+      <LegalLinks />
     </Card>
   );
 }
 
-const AiNotice = () => (
-  <>
-    <Note>{t.join.aiWhat}</Note>
-    <Note>{t.join.aiOptional}</Note>
-  </>
-);
-
-/** 프로필에서 언제든 켜고 끈다. */
-export function AiConsentSwitch() {
-  const { profile, setProfile } = useSession();
-  const { busy, error, run } = useAction();
-  const on = profile?.ai_consent === true;
-  return (
-    <Card>
-      <Check
-        on={on}
-        disabled={busy}
-        label={t.join.aiSwitch}
-        onPress={() => run(async () => setProfile(await api.saveConsent({ ai: !on })))}
-      />
-      <AiNotice />
-      <Problem error={error} />
-      <View style={styles.links}>
-        <Link label={t.join.terms} onPress={openTerms} />
-        <Link label={t.join.privacy} onPress={openPrivacy} />
-      </View>
-    </Card>
-  );
-}
+/**
+ * 그림을 툭AI(OpenAI)로 보낸다고 알리는 문장. 로그인 화면에 있고, 이미 로그인한 사람은 약관 화면에서 본다.
+ * 이 문장을 보고 계속한 사람만 서버에 ai를 켠다. 서버는 모두 켜진 판만 OpenAI로 보낸다.
+ */
+export const AiNotice = () => <Text style={styles.notice}>{t.join.aiNotice}</Text>;
 
 const styles = StyleSheet.create({
   check: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
@@ -97,5 +71,5 @@ const styles = StyleSheet.create({
   label: { flex: 1, fontFamily: HAND, letterSpacing: -0.9, fontSize: 21, color: INK },
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 8, paddingVertical: 4 },
   link: { fontFamily: HAND, letterSpacing: -0.8, fontSize: 17, color: SOFT, textDecorationLine: 'underline' },
-  line: { height: 1, backgroundColor: '#EADFCB', marginVertical: 6 },
+  notice: { fontFamily: HAND, letterSpacing: -0.7, fontSize: 18, lineHeight: 26, color: INK, textAlign: 'center' },
 });

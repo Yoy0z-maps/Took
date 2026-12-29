@@ -64,7 +64,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   else if (profile === undefined) state = 'loading';
   else if (!profile) state = 'needsNickname';
   // 예전 서버는 이 값을 주지 않는다. 그때는 묻지 않는다.
-  else if (profile.terms_agreed === false) state = 'needsTerms';
+  else if (profile.terms_agreed === false || profile.ai_consent === false) state = 'needsTerms';
 
   return (
     <Context

@@ -40,7 +40,7 @@ export default function DeleteAccount() {
         <Body>{t.remove.friends}</Body>
         <Note>{t.remove.friendsSee}</Note>
       </Card>
-      <TextButton label={t.join.seePrivacy} onPress={openPrivacy} />
+      <TextButton label={t.join.privacy} onPress={openPrivacy} />
       <Problem error={error} />
       <Button
         label={busy ? t.remove.busy : t.remove.button}

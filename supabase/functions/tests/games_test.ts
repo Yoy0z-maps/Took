@@ -540,3 +540,16 @@ scenario("동의: 가입한 사람에게 한 번 묻고, 툭AI는 따로 고른�
     ).includes("consent"),
   );
 });
+
+scenario("안내를 보지 않은 사람이 있으면 보내지 않고, 보고 나면 다음 판부터 보낸다", async (w) => {
+  const { users, game } = await opened(w, "BATTLE", 3);
+  // 약관에만 동의하고 그림을 보낸다는 안내는 아직 보지 않은 사람
+  await sql`update profiles set ai_consent = false, ai_consent_at = null where id = ${users[2]}`;
+  const before = await w.call(users[2], "PUT", "/me/consent", { json: { terms_version: 1 } });
+  eq([before.terms_agreed, before.ai_consent], [true, false]);
+  for (const u of users) await draw(w, u, game);
+  eq((await sql`select status from ai_jobs`)[0].status, "SKIPPED");
+  const after = await w.call(users[2], "PUT", "/me/consent", { json: { terms_version: 1, ai: true } });
+  eq(after.ai_consent, true);
+  eq((await sql`select ai_consent_at from profiles where id = ${users[2]}`)[0].ai_consent_at, w.now);
+});

@@ -4,12 +4,18 @@ import { Crayon, Doodle } from '@/components/sketch';
 import { SocialButtons } from '@/components/SocialButtons';
 import { Button, Field, Note, Problem, Screen, useAction } from '@/components/ui';
 import { t } from '@/i18n';
-import { canUseTestLogin, loginForTest, loginWithApple, loginWithBrowser } from '@/lib/login';
+import { AiNotice, LegalLinks } from '@/components/Agreements';
+import { canUseTestLogin, loginForTest, loginWithApple, loginWithBrowser, notice } from '@/lib/login';
 import { APP_NAME, CRAYON, HAND, INK, LOGO, SOFT } from '@/theme';
 
 export default function Login() {
   const { busy, error, run } = useAction();
   const [name, setName] = useState('');
+  const enter = (login: () => Promise<void>) =>
+    run(() => {
+      notice.seen = true;
+      return login();
+    });
   return (
     <Screen>
       <View style={styles.hero}>
@@ -22,10 +28,14 @@ export default function Login() {
         <Text style={styles.tagline}>{t.login.tagline}</Text>
       </View>
       <Problem error={error} />
+      <AiNotice />
+      <View style={styles.legal}>
+        <LegalLinks />
+      </View>
       <Text style={styles.start}>{t.login.start}</Text>
       <SocialButtons
         disabled={busy}
-        onPress={(provider) => run(() => (provider === 'apple' ? loginWithApple() : loginWithBrowser(provider)))}
+        onPress={(provider) => enter(() => (provider === 'apple' ? loginWithApple() : loginWithBrowser(provider)))}
       />
       {canUseTestLogin ? (
         <View style={styles.test}>
@@ -35,7 +45,7 @@ export default function Login() {
             label="테스트 계정으로 시작"
             kind="plain"
             disabled={busy || !/^[a-z0-9]+$/.test(name)}
-            onPress={() => run(() => loginForTest(name))}
+            onPress={() => enter(() => loginForTest(name))}
           />
         </View>
       ) : null}
@@ -44,9 +54,10 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', paddingTop: 110, paddingBottom: 56 },
+  hero: { alignItems: 'center', paddingTop: 90, paddingBottom: 28 },
   logo: { fontFamily: LOGO, letterSpacing: -4.8, fontSize: 108, lineHeight: 140, color: INK },
   tagline: { fontFamily: HAND, letterSpacing: -1.0, fontSize: 22, color: INK, marginTop: 10, textAlign: 'center' },
+  legal: { alignItems: 'center', marginBottom: 12 },
   start: { fontFamily: HAND, letterSpacing: -0.8, fontSize: 18, color: SOFT, textAlign: 'center' },
   test: { marginTop: 32, gap: 10 },
 });

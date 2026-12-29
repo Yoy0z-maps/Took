@@ -3,6 +3,7 @@ import { Agreements, canJoin, NOTHING_AGREED } from '@/components/Agreements';
 import { Body, Button, Field, Problem, Screen, TextButton, useAction } from '@/components/ui';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
+import { notice } from '@/lib/login';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
@@ -15,8 +16,8 @@ export default function Nickname() {
   const join = () =>
     run(async () => {
       const me = await api.saveNickname(nickname);
-      // 여기서 연결이 끊기면 다음에 약관 화면이 이어서 묻는다.
-      setProfile(me.terms_version ? await api.saveConsent({ terms_version: me.terms_version, ai: agreed.ai }) : me);
+      // 여기서 연결이 끊기면 다음에 약관 화면이 이어서 묻는다. 로그인 화면의 안내를 지금 보지 않은 사람도 그렇다.
+      setProfile(me.terms_version ? await api.saveConsent({ terms_version: me.terms_version, ai: notice.seen || undefined }) : me);
     });
 
   return (

@@ -6,6 +6,9 @@ import { t } from '@/i18n';
 
 const REDIRECT = 'took://auth/callback';
 
+/** 이번에 로그인 화면의 안내를 보고 들어왔는지. 앱을 껐다 켜면 잊고, 그때는 약관 화면에서 다시 알린다. */
+export const notice = { seen: false };
+
 /** 브라우저에서 로그인하고 앱으로 돌아온다. 사용자가 닫으면 조용히 끝난다. */
 export async function loginWithBrowser(provider: 'google' | 'kakao'): Promise<void> {
   const { data, error } = await supabase.auth.signInWithOAuth({

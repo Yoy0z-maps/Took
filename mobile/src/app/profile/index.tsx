@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatars';
 import { SketchPage } from '@/components/sketch';
 import { Button, Drawing, Note, Problem, Screen, TextButton, Title, useAction } from '@/components/ui';
-import { AiConsentSwitch } from '@/components/Agreements';
+import { LegalLinks } from '@/components/Agreements';
 import { t } from '@/i18n';
 import { api, type Me } from '@/lib/api';
 import { pickPhoto, saveAvatar } from '@/lib/avatar';
@@ -41,7 +41,6 @@ export default function ProfileScreen() {
       />
       <Button label={t.profile.draw} kind="plain" disabled={busy} onPress={() => router.push('/profile/draw')} />
       {profile.avatar_id ? <TextButton label={t.profile.remove} disabled={busy} onPress={() => change(api.removeAvatar)} /> : null}
-      {profile.ai_consent === undefined ? null : <AiConsentSwitch />}
       <Title>{t.profile.mine}</Title>
       <Problem error={error} onRetry={reload} />
       {drawings?.length ? <Note>{t.profile.tap}</Note> : null}
@@ -61,6 +60,7 @@ export default function ProfileScreen() {
           </Pressable>
         ))}
       </View>
+      <LegalLinks />
       <TextButton label={t.titles.deleteAccount} onPress={() => router.push('/profile/delete')} />
     </Screen>
   );
