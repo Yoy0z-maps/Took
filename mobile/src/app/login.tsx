@@ -54,7 +54,7 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', paddingTop: 90, paddingBottom: 28 },
+  hero: { alignItems: 'center', paddingTop: 110, paddingBottom: 28 },
   logo: { fontFamily: LOGO, letterSpacing: -4.8, fontSize: 108, lineHeight: 140, color: INK },
   tagline: { fontFamily: HAND, letterSpacing: -1.0, fontSize: 22, color: INK, marginTop: 10, textAlign: 'center' },
   legal: { alignItems: 'center', marginBottom: 12 },
