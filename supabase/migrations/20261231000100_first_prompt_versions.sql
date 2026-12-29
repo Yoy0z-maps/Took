@@ -1,6 +1,6 @@
 -- 처음 내보낸 이어 그리기 제시어 14개를 언어마다 직접 쓴 것이다.
--- drafts에 두므로 John이 검수 페이지에서 승인하기 전에는 아무에게도 보이지 않는다.
-update prompts p set drafts = v.drafts::jsonb, drafted_at = now()
+-- John이 2026-12-29에 표로 보고 승인해서 바로 쓴다.
+update prompts p set versions = v.versions::jsonb, drafted_at = now()
 from (values
   (1, $j${"en": {"category": null, "keyword": "Cactus", "aliases": ["cacti"], "liar_hint": null, "note": "선인장"}, "ja": {"category": null, "keyword": "サボテン", "aliases": ["さぼてん", "仙人掌"], "liar_hint": null, "note": "선인장"}, "zh-Hans": {"category": null, "keyword": "仙人掌", "aliases": [], "liar_hint": null, "note": "선인장"}, "zh-Hant": {"category": null, "keyword": "仙人掌", "aliases": [], "liar_hint": null, "note": "선인장. 홍콩도 같다."}}$j$),
   (2, $j${"en": {"category": null, "keyword": "Sleepy lion", "aliases": ["sleeping lion", "tired lion", "drowsy lion"], "liar_hint": null, "note": "졸린 사자. 자는 그림과 구분하기 어려워 '자는 사자'도 정답으로 받는다."}, "ja": {"category": null, "keyword": "眠そうなライオン", "aliases": ["眠いライオン", "ねむそうなライオン", "ねむいライオン", "寝ているライオン"], "liar_hint": null, "note": "졸려 보이는 사자. 일본어는 남의 졸음을 '졸려 보인다'고 말해야 자연스럽다."}, "zh-Hans": {"category": null, "keyword": "犯困的狮子", "aliases": ["困了的狮子", "想睡觉的狮子", "打瞌睡的狮子", "睡觉的狮子"], "liar_hint": null, "note": "졸음이 온 사자"}, "zh-Hant": {"category": null, "keyword": "想睡覺的獅子", "aliases": ["愛睏的獅子", "打瞌睡的獅子", "睡覺的獅子", "眼瞓的獅子"], "liar_hint": null, "note": "자고 싶은 사자. 대만은 간체의 犯困을 잘 쓰지 않는다. 홍콩 말 眼瞓도 정답으로 받는다."}}$j$),
@@ -16,5 +16,5 @@ from (values
   (12, $j${"en": {"category": null, "keyword": "Crown", "aliases": [], "liar_hint": null, "note": "왕관"}, "ja": {"category": null, "keyword": "王冠", "aliases": ["かんむり", "冠", "クラウン"], "liar_hint": null, "note": "왕관"}, "zh-Hans": {"category": null, "keyword": "王冠", "aliases": ["皇冠"], "liar_hint": null, "note": "왕관"}, "zh-Hant": {"category": null, "keyword": "皇冠", "aliases": ["王冠"], "liar_hint": null, "note": "왕관. 대만과 홍콩은 皇冠을 더 흔히 쓴다."}}$j$),
   (13, $j${"en": {"category": null, "keyword": "Long dice", "aliases": ["long die", "stretched dice", "elongated dice", "tall dice"], "liar_hint": null, "note": "길쭉한 주사위. 영어는 주사위 하나도 흔히 dice라고 한다."}, "ja": {"category": null, "keyword": "細長いサイコロ", "aliases": ["長いサイコロ", "ほそながいサイコロ", "長細いサイコロ"], "liar_hint": null, "note": "가늘고 긴 주사위"}, "zh-Hans": {"category": null, "keyword": "长长的骰子", "aliases": ["长骰子", "长条骰子", "长长的色子", "长条色子"], "liar_hint": null, "note": "길쭉한 주사위. 입말의 色子도 정답으로 받는다."}, "zh-Hant": {"category": null, "keyword": "長長的骰子", "aliases": ["長骰子", "長條骰子", "長條形骰子"], "liar_hint": null, "note": "길쭉한 주사위. 홍콩도 같다."}}$j$),
   (14, $j${"en": {"category": null, "keyword": "Hourglass", "aliases": ["sand timer", "sandglass", "egg timer"], "liar_hint": null, "note": "모래시계"}, "ja": {"category": null, "keyword": "砂時計", "aliases": ["すなどけい"], "liar_hint": null, "note": "모래시계"}, "zh-Hans": {"category": null, "keyword": "沙漏", "aliases": [], "liar_hint": null, "note": "모래시계"}, "zh-Hant": {"category": null, "keyword": "沙漏", "aliases": [], "liar_hint": null, "note": "모래시계. 홍콩도 같다."}}$j$)
-) v(seq, drafts)
+) v(seq, versions)
 where p.seq = v.seq and p.drafts = '{}' and p.versions = '{}';

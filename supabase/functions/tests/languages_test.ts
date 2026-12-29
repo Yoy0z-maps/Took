@@ -279,7 +279,7 @@ scenario("탈퇴한 친구와 지운 그림도 보는 사람의 언어로 보인
 });
 
 Deno.test({
-  name: "처음 내보낸 제시어의 언어별 초안은 규칙을 지키고 검수 전에는 보이지 않는다",
+  name: "처음 내보낸 제시어의 언어별 표현은 규칙을 지키고 바로 쓰인다",
   sanitizeResources: false,
   sanitizeOps: false,
   fn: async () => {
@@ -290,20 +290,20 @@ Deno.test({
         await Deno.readTextFile(new URL(`../../migrations/${name}.sql`, import.meta.url)),
       );
     }
-    const rows = await sql<{ text: string; drafts: Record<string, Version>; versions: object }[]>`
+    const rows = await sql<{ text: string; drafts: object; versions: Record<string, Version> }[]>`
       select text, drafts, versions from prompts order by seq`;
     eq(rows.length, 14);
     for (const l of TRANSLATED) {
       for (const { text, drafts, versions } of rows) {
-        eq(versions, {});
-        eq(findVersionProblem("RELAY", l, drafts[l]), null, `${text} ${l}`);
-        assert(drafts[l].note, `${text} ${l}`);
+        eq(drafts, {});
+        eq(findVersionProblem("RELAY", l, versions[l]), null, `${text} ${l}`);
+        assert(versions[l].note, `${text} ${l}`);
       }
       const answers = rows.flatMap((
         r,
-      ) => [...new Set([r.drafts[l].keyword, ...r.drafts[l].aliases].map(answerKey))]);
+      ) => [...new Set([r.versions[l].keyword, ...r.versions[l].aliases].map(answerKey))]);
       eq(new Set(answers).size, answers.length, l); // 다른 제시어의 답과 겹치지 않는다
     }
-    eq((await waitingForReview(sql)).length, 14);
+    eq((await waitingForReview(sql)).length, 0);
   },
 });
