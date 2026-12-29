@@ -1,0 +1,11 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2",
+    "fast-png": "npm:fast-png@6",
+    "hono": "npm:hono@4",
+    "jose": "npm:jose@6",
+    "openai": "npm:openai",
+    "postgres": "npm:postgres@3"
+  },
+  "fmt": { "lineWidth": 100, "exclude": ["*.json"] }
+}
