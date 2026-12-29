@@ -34,6 +34,14 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "프로필 사진으로 쓸 사진을 고르기 위해 필요해요.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-widgets",
         {
           "groupIdentifier": "group.com.yoy0zmaps.took",

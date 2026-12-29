@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { SketchBox } from '@/components/sketch';
-import type { Profile } from '@/lib/api';
+import { fullUrl, type Profile } from '@/lib/api';
+import { useSession } from '@/lib/session';
 import { crayonAt, HAND, INK, SOFT } from '@/theme';
 
-/** 이름 첫 글자가 적힌 동그라미. index로 색을 정해 옆 사람과 겹치지 않게 한다. */
+/** 프로필 사진, 없으면 이름 첫 글자가 적힌 동그라미. index로 색을 정해 옆 사람과 겹치지 않게 한다. */
 export function Avatar({ person, index, size = 42, strong = false }: { person: Profile; index: number; size?: number; strong?: boolean }) {
+  const { token } = useSession();
   return (
     <SketchBox
       fill={crayonAt(index)}
@@ -13,7 +15,14 @@ export function Avatar({ person, index, size = 42, strong = false }: { person: P
       radius={size / 2}
       style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Text style={[styles.letter, { fontSize: size / 2 }]}>{[...person.nickname][0]}</Text>
+      {person.avatar_id ? (
+        <Image
+          source={{ uri: fullUrl(`/api/v1/avatars/${person.avatar_id}`), headers: { Authorization: `Bearer ${token}` } }}
+          style={{ width: size - 9, height: size - 9, borderRadius: size / 2 }}
+        />
+      ) : (
+        <Text style={[styles.letter, { fontSize: size / 2 }]}>{[...person.nickname][0]}</Text>
+      )}
     </SketchBox>
   );
 }

@@ -1,4 +1,4 @@
-import { ImageFormat, PaintStyle, Skia, StrokeCap, StrokeJoin, type SkPathBuilder } from '@shopify/react-native-skia';
+import { FilterMode, ImageFormat, MipmapMode, PaintStyle, Skia, StrokeCap, StrokeJoin, type SkPathBuilder } from '@shopify/react-native-skia';
 
 /** 그림은 화면 크기와 상관없이 1080×1080 좌표로 저장한다. */
 export const CANVAS_SIZE = 1080;
@@ -46,4 +46,20 @@ export function renderPng(strokes: Stroke[], size = CANVAS_SIZE): Uint8Array {
   const image = surface.makeImageSnapshot().makeNonTextureImage();
   if (!image) throw new Error('그림을 저장할 수 없어요.');
   return image.encodeToBytes(ImageFormat.PNG);
+}
+
+/** 사진이나 그림의 가운데를 정사각형으로 잘라 작은 PNG로 만든다. */
+export function squarePng(encoded: Uint8Array, size: number): Uint8Array {
+  const image = Skia.Image.MakeImageFromEncoded(Skia.Data.fromBytes(encoded));
+  const surface = Skia.Surface.MakeOffscreen(size, size);
+  if (!image || !surface) throw new Error('사진을 읽을 수 없어요.');
+  const side = Math.min(image.width(), image.height());
+  const from = Skia.XYWHRect((image.width() - side) / 2, (image.height() - side) / 2, side, side);
+  const canvas = surface.getCanvas();
+  canvas.drawColor(Skia.Color('white'));
+  canvas.drawImageRectOptions(image, from, Skia.XYWHRect(0, 0, size, size), FilterMode.Linear, MipmapMode.Linear);
+  surface.flush();
+  const small = surface.makeImageSnapshot().makeNonTextureImage();
+  if (!small) throw new Error('사진을 저장할 수 없어요.');
+  return small.encodeToBytes(ImageFormat.PNG);
 }

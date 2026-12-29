@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { Avatars } from '@/components/Avatars';
-import { Crayon, Doodle } from '@/components/sketch';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Avatar, Avatars } from '@/components/Avatars';
+import { Crayon } from '@/components/sketch';
 import { Body, Button, Card, Field, Loading, Note, Problem, Row, Screen, TextButton, Title, useAction } from '@/components/ui';
 import { api, type Group } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -34,7 +34,11 @@ export default function Home() {
       <View>
         <Title>{profile?.nickname}님, 안녕!</Title>
         <Crayon width={130} color={CRAYON.yellow} />
-        <Doodle name="pencil" fill={CRAYON.pink} size={46} style={styles.pencil} />
+        {profile ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="프로필 사진 바꾸기" hitSlop={8} onPress={() => router.push('/profile')} style={styles.me}>
+            <Avatar person={profile} index={0} size={58} />
+          </Pressable>
+        ) : null}
       </View>
       <Problem error={error} onRetry={reload} />
       {groups?.map((group) => (
@@ -118,5 +122,5 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  pencil: { position: 'absolute', right: 8, top: 4 },
+  me: { position: 'absolute', right: 2, top: 0 },
 });

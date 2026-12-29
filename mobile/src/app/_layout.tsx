@@ -58,6 +58,8 @@ function Navigation() {
       </Stack.Protected>
       <Stack.Protected guard={ready}>
         <Stack.Screen name="index" options={{ title: '툭!' }} />
+        <Stack.Screen name="profile/index" options={{ title: '프로필 사진' }} />
+        <Stack.Screen name="profile/draw" options={{ title: '프로필 그리기' }} />
         <Stack.Screen name="groups/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="groups/[id]/settings" options={{ title: '설정' }} />
         {/* 옆으로 그리다가 뒤로 가지 않게 한다. */}

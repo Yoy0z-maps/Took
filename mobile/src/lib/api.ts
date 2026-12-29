@@ -7,6 +7,11 @@ export type Role = 'HINT' | 'DRAW' | 'DESCRIBE' | 'GUESS';
 export interface Profile {
   user_id: string;
   nickname: string;
+  avatar_id: string | null;
+}
+export interface MyDrawing {
+  drawing_url: string;
+  prompt: string;
 }
 export interface Group {
   id: string;
@@ -105,6 +110,15 @@ async function send(method: string, path: string, body?: object, key?: string) {
   );
 }
 
+function pngForm(name: string, png: Uint8Array): FormData {
+  const file = new File(Paths.cache, `${name}.png`);
+  file.create({ overwrite: true });
+  file.write(png);
+  const form = new FormData();
+  form.append('file', file as unknown as Blob);
+  return form;
+}
+
 async function json<T>(method: string, path: string, body?: object, key?: string): Promise<T> {
   return (await send(method, `/api/v1${path}`, body, key)).json();
 }
@@ -143,13 +157,10 @@ export const api = {
   // 차례마다 한 번만 낼 수 있으므로 차례 ID를 중복 방지 키로 쓴다. 다시 보내도 한 번만 반영된다.
   submitText: (turnId: string, text: string) =>
     json<Submitted>('POST', `/turns/${turnId}/text`, { text }, turnId),
-  submitDrawing: (turnId: string, png: Uint8Array) => {
-    const file = new File(Paths.cache, `turn-${turnId}.png`);
-    file.create({ overwrite: true });
-    file.write(png);
-    const form = new FormData();
-    form.append('file', file as unknown as Blob);
-    return json<Submitted>('POST', `/turns/${turnId}/drawing`, form, turnId);
-  },
+  submitDrawing: (turnId: string, png: Uint8Array) =>
+    json<Submitted>('POST', `/turns/${turnId}/drawing`, pngForm(`turn-${turnId}`, png), turnId),
+  saveAvatar: (png: Uint8Array) => json<Profile>('PUT', '/me/avatar', pngForm('avatar', png)),
+  removeAvatar: () => json<Profile>('DELETE', '/me/avatar'),
+  myDrawings: () => json<MyDrawing[]>('GET', '/me/drawings'),
   image: async (path: string) => (await send('GET', path)).bytes(),
 };
