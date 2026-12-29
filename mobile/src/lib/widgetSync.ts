@@ -13,7 +13,7 @@ export function showInWidget(groupId: string): Promise<void> {
 /** 위젯이 실패해도 게임은 계속할 수 있어야 하므로 오류를 화면에 올리지 않는다. */
 export async function refreshWidget(): Promise<void> {
   const groupId = localStorage.getItem(KEY);
-  if (!groupId) return;
+  if (!groupId) return hideWidget();
   try {
     const response = await api.widget(groupId);
     const png = response.drawing_url ? sketchbookPng(await api.image(response.drawing_url)) : null;

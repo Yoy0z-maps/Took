@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { Paper, SketchBox } from '@/components/sketch';
+import { t } from '@/i18n';
 import { fullUrl } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { CRAYON, HAND, INK, PAPER, RED, SOFT } from '@/theme';
@@ -49,7 +50,7 @@ export function Problem({ error, onRetry }: { error: Error | null; onRetry?: () 
   return (
     <View style={styles.problem} accessibilityRole="alert">
       <Text style={styles.problemText}>{error.message}</Text>
-      {onRetry ? <Button label="다시 시도" kind="plain" onPress={onRetry} /> : null}
+      {onRetry ? <Button label={t.common.retry} kind="plain" onPress={onRetry} /> : null}
     </View>
   );
 }

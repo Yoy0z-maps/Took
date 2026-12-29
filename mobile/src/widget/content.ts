@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+import { time } from '@/lib/time';
 /** 서버의 GET /groups/{id}/widget 응답. */
 export interface WidgetResponse {
   state: 'PROMPT' | 'MY_TURN' | 'LATEST_DRAWING' | 'WAITING' | 'COMPLETED' | 'IDLE';
@@ -19,6 +21,8 @@ export type WidgetContent = {
   detail: string;
   /** 앱과 위젯이 함께 읽는 폴더의 파일 주소. */
   image: string;
+  /** 화면을 읽어 주는 기능이 그림 대신 읽는 말. */
+  imageLabel: string;
   /** 비어 있으면 버튼이 없다. */
   button: string;
   url: string;
@@ -27,27 +31,27 @@ export type WidgetContent = {
 
 const openTime = (iso: string | null) =>
   iso
-    ? `다음 제시어 ${new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric' })}`
+    ? t.widget.next(time(iso))
     : '';
 
 export function toContent(w: WidgetResponse, image: string): WidgetContent {
   const url = `took://groups/${w.group_id}`;
-  const base = { group: w.group_name, image, button: '', url, buttonUrl: `${url}?nudge=1` };
-  const waitingFor = `${w.active_nickname ?? '친구'}님이 하는 중`;
+  const base = { group: w.group_name, image, imageLabel: t.widget.drawing, button: '', url, buttonUrl: `${url}?nudge=1` };
+  const waitingFor = t.widget.doing(w.active_nickname ?? t.common.friend);
   switch (w.state) {
     case 'PROMPT':
-      return { ...base, headline: w.text ?? '', detail: '오늘의 제시어, 네가 첫 번째야!' };
+      return { ...base, headline: w.text ?? '', detail: t.widget.first };
     case 'MY_TURN':
-      return { ...base, headline: w.text ?? '네 차례야!', detail: w.text ? '네 차례야!' : '' };
+      return { ...base, headline: w.text ?? t.group.yourTurn, detail: w.text ? t.group.yourTurn : '' };
     case 'LATEST_DRAWING':
     case 'WAITING':
-      return { ...base, headline: waitingFor, detail: '', button: '툭! 재촉하기' };
+      return { ...base, headline: waitingFor, detail: '', button: t.widget.nudge };
     case 'COMPLETED':
-      return { ...base, headline: '릴레이 완성!', detail: openTime(w.next_open_at) };
+      return { ...base, headline: t.widget.done, detail: openTime(w.next_open_at) };
     case 'IDLE':
       return {
         ...base,
-        headline: w.next_open_at ? '곧 시작해요' : '친구를 초대해요',
+        headline: w.next_open_at ? t.group.soon : t.group.invite,
         detail: openTime(w.next_open_at),
       };
   }

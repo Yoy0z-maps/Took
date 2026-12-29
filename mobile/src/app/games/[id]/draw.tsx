@@ -5,8 +5,9 @@ import { SketchBox } from '@/components/sketch';
 import { Button, Card, Loading, Note, Problem, Screen, Title } from '@/components/ui';
 import { DrawingPad } from '@/drawing/DrawingPad';
 import { renderPng, type Stroke } from '@/drawing/strokes';
+import { t } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
-import { GAMES, type GameView } from '@/lib/games';
+import type { GameView } from '@/lib/games';
 import { CRAYON, HAND, INK, RED } from '@/theme';
 
 type Phase = 'before' | 'count' | 'drawing' | 'sending' | 'failed';
@@ -134,24 +135,24 @@ export default function DrawScreen() {
   const locked = phase !== 'drawing';
   return (
     <Screen>
-      <Stack.Screen options={{ title: GAMES[game.mode].name, headerBackVisible: phase === 'before' || phase === 'failed' }} />
+      <Stack.Screen options={{ title: t.modes[game.mode].name, headerBackVisible: phase === 'before' || phase === 'failed' }} />
       <Card>
-        <Note>{liar ? '쉿, 네가 라이어야! 힌트만 줄게요' : `오늘의 제시어 · ${game.category}`}</Note>
+        <Note>{liar ? t.play.liarHush : t.play.prompt(game.category)}</Note>
         <Title>{liar ? game.liar_hint : game.keyword}</Title>
-        <Note>{challenge ? '색을 먼저 고르고 시작해요.' : liar ? '제시어를 아는 척 그려 보세요. 글자는 쓰지 않아요.' : '시간이 끝나면 저절로 보내져요. 글자는 쓰지 않아요.'}</Note>
+        <Note>{challenge ? t.play.pickColor : liar ? t.play.pretend : t.play.autoSend}</Note>
       </Card>
       {/* 시작 버튼이 그 자리에서 시계로 바뀌어, 시작할 때 그림판이 움직이지 않는다. */}
       {phase === 'before' ? (
-        <Button label={`시작하기 (${game.draw_seconds}초)`} disabled={starting} onPress={start} />
+        <Button label={t.play.start(game.draw_seconds)} disabled={starting} onPress={start} />
       ) : phase === 'failed' ? (
-        <Button label="아직 못 보냈어요. 다시 보내기" onPress={() => submit(game.mode)} />
+        <Button label={t.play.resend} onPress={() => submit(game.mode)} />
       ) : (
         <Clock phase={phase} until={phase === 'count' ? times.from : times.until} precise={challenge} />
       )}
       <DrawingPad strokes={strokes} onChange={change} base={game.canvas ?? undefined} simple={challenge} locked={locked} />
       <Problem error={error} />
-      {phase === 'drawing' && !challenge ? <Button label="다 그렸어요" kind="plain" disabled={!strokes.length} onPress={() => submit(game.mode)} /> : null}
-      {phase === 'before' ? <Note>한 번 시작하면 멈추거나 다시 그릴 수 없어요.</Note> : null}
+      {phase === 'drawing' && !challenge ? <Button label={t.play.finish} kind="plain" disabled={!strokes.length} onPress={() => submit(game.mode)} /> : null}
+      {phase === 'before' ? <Note>{t.play.noPause}</Note> : null}
     </Screen>
   );
 }
@@ -167,9 +168,9 @@ function Clock({ phase, until, precise }: { phase: 'count' | 'drawing' | 'sendin
   const seconds = Math.ceil(left / 1000);
   const hurry = phase === 'drawing' && left <= (precise ? 1500 : 10_000);
   const text = {
-    count: `준비… ${Math.min(3, seconds)}`,
-    drawing: precise ? (left / 1000).toFixed(1) : `${seconds}초`,
-    sending: '끝! 보내는 중…',
+    count: t.play.ready(Math.min(3, seconds)),
+    drawing: precise ? (left / 1000).toFixed(1) : t.play.seconds(seconds),
+    sending: t.play.sending,
   }[phase];
   return (
     <SketchBox fill={hurry ? RED : CRAYON.yellow} radius={24} style={styles.timer}>

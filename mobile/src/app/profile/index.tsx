@@ -4,6 +4,7 @@ import { Avatar } from '@/components/Avatars';
 import { SketchPage } from '@/components/sketch';
 import { Button, Drawing, Note, Problem, Screen, TextButton, Title, useAction } from '@/components/ui';
 import { AiConsentSwitch } from '@/components/Agreements';
+import { t } from '@/i18n';
 import { api, type Me } from '@/lib/api';
 import { pickPhoto, saveAvatar } from '@/lib/avatar';
 import { useSession } from '@/lib/session';
@@ -29,7 +30,7 @@ export default function ProfileScreen() {
       </View>
       <Problem error={failed} />
       <Button
-        label={busy ? '바꾸는 중…' : '내 사진 고르기'}
+        label={busy ? t.profile.changing : t.profile.pick}
         disabled={busy}
         onPress={() =>
           change(async () => {
@@ -38,13 +39,13 @@ export default function ProfileScreen() {
           })
         }
       />
-      <Button label="새로 그리기" kind="plain" disabled={busy} onPress={() => router.push('/profile/draw')} />
-      {profile.avatar_id ? <TextButton label="사진 지우기" disabled={busy} onPress={() => change(api.removeAvatar)} /> : null}
+      <Button label={t.profile.draw} kind="plain" disabled={busy} onPress={() => router.push('/profile/draw')} />
+      {profile.avatar_id ? <TextButton label={t.profile.remove} disabled={busy} onPress={() => change(api.removeAvatar)} /> : null}
       {profile.ai_consent === undefined ? null : <AiConsentSwitch />}
-      <Title>내가 그린 그림</Title>
+      <Title>{t.profile.mine}</Title>
       <Problem error={error} onRetry={reload} />
-      {drawings?.length ? <Note>누르면 프로필 사진이 돼요.</Note> : null}
-      {drawings?.length === 0 ? <Note>릴레이가 완성되면 내가 그린 그림을 여기서 고를 수 있어요.</Note> : null}
+      {drawings?.length ? <Note>{t.profile.tap}</Note> : null}
+      {drawings?.length === 0 ? <Note>{t.profile.empty}</Note> : null}
       <View style={styles.grid}>
         {drawings?.map((drawing) => (
           <Pressable
@@ -55,12 +56,12 @@ export default function ProfileScreen() {
             style={({ pressed }) => [styles.cell, pressed && { opacity: 0.6 }]}
           >
             <SketchPage scale={0.5}>
-              <Drawing path={drawing.drawing_url} label={`${drawing.prompt} 그림`} />
+              <Drawing path={drawing.drawing_url} label={t.profile.drawingOf(drawing.prompt)} />
             </SketchPage>
           </Pressable>
         ))}
       </View>
-      <TextButton label="계정 삭제" onPress={() => router.push('/profile/delete')} />
+      <TextButton label={t.titles.deleteAccount} onPress={() => router.push('/profile/delete')} />
     </Screen>
   );
 }

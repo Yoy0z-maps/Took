@@ -1,5 +1,6 @@
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { language, t } from '@/i18n';
 import { HAND, INK } from '@/theme';
 
 export type Provider = 'kakao' | 'google' | 'apple';
@@ -9,7 +10,7 @@ const SIZE = 60;
 /** 색과 모양은 각 회사의 로그인 버튼 규칙을 따른다. 규칙상 손그림으로 바꾸지 않는다. 좌표는 24×24. */
 const LOGOS: Record<Provider, { name: string; back: string; border?: string; paths: [string, string][] }> = {
   kakao: {
-    name: '카카오',
+    name: t.login.kakao,
     back: '#FEE500',
     paths: [['M12 3.5C6.75 3.5 2.5 6.86 2.5 11c0 2.68 1.78 5.03 4.45 6.35l-.9 3.32c-.08.3.26.53.51.36l3.97-2.63c.48.05.97.07 1.47.07 5.25 0 9.5-3.35 9.5-7.47S17.25 3.5 12 3.5Z', '#000000']],
   },
@@ -32,7 +33,9 @@ const LOGOS: Record<Provider, { name: string; back: string; border?: string; pat
 };
 
 export function SocialButtons({ disabled, onPress }: { disabled: boolean; onPress: (provider: Provider) => void }) {
-  const providers: Provider[] = Platform.OS === 'ios' ? ['kakao', 'google', 'apple'] : ['kakao', 'google'];
+  // 카카오는 거의 한국에서만 쓰므로 다른 언어에서는 맨 뒤에 둔다.
+  const others: Provider[] = Platform.OS === 'ios' ? (language === 'ko' ? ['google', 'apple'] : ['apple', 'google']) : ['google'];
+  const providers: Provider[] = language === 'ko' ? ['kakao', ...others] : [...others, 'kakao'];
   return (
     <View style={styles.row}>
       {providers.map((provider) => {
@@ -43,7 +46,7 @@ export function SocialButtons({ disabled, onPress }: { disabled: boolean; onPres
           <Pressable
             key={provider}
             accessibilityRole="button"
-            accessibilityLabel={`${name}로 로그인`}
+            accessibilityLabel={t.login.with(name)}
             disabled={disabled}
             onPress={() => onPress(provider)}
             style={({ pressed }) => [styles.item, (pressed || disabled) && { opacity: 0.6 }]}

@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Avatar, Avatars } from '@/components/Avatars';
 import { Crayon } from '@/components/sketch';
 import { Body, Button, Card, Field, Loading, Note, Problem, Row, Screen, TextButton, Title, useAction } from '@/components/ui';
+import { t } from '@/i18n';
 import { api, type Group } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -15,8 +16,8 @@ const open = (group: Group) =>
   router.push({ pathname: '/groups/[id]', params: { id: group.id } });
 
 const status = (group: Group, me?: string) => {
-  const now = group.active ? (group.active.user_id === me ? '네 차례야!' : `${group.active.nickname}님 차례`) : group.next_open_at ? '다음 주제를 기다려요' : '친구를 초대해요';
-  return `${group.day}일째 · ${now}`;
+  const now = group.active ? (group.active.user_id === me ? t.group.yourTurn : t.group.turnOf(group.active.nickname)) : group.next_open_at ? t.home.waitingNext : t.group.invite;
+  return t.home.day(group.day, now);
 };
 
 export default function Home() {
@@ -32,10 +33,10 @@ export default function Home() {
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
       <View>
-        <Title>{profile?.nickname}님, 안녕!</Title>
+        <Title>{t.home.hello(profile?.nickname ?? '')}</Title>
         <Crayon width={130} color={CRAYON.yellow} />
         {profile ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="프로필 사진 바꾸기" hitSlop={8} onPress={() => router.push('/profile')} style={styles.me}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t.home.changePhoto} hitSlop={8} onPress={() => router.push('/profile')} style={styles.me}>
             <Avatar person={profile} index={0} size={58} />
           </Pressable>
         ) : null}
@@ -48,20 +49,20 @@ export default function Home() {
           detail={
             <>
               <Note>{status(group, profile?.user_id)}</Note>
-              {group.games_to_do ? <Body>{`지금 할 수 있는 게임 ${group.games_to_do}개!`}</Body> : null}
+              {group.games_to_do ? <Body>{t.home.toDo(group.games_to_do)}</Body> : null}
               <Avatars people={group.members} />
             </>
           }
           onPress={() => open(group)}
         />
       ))}
-      {groups?.length === 0 ? <Body>아직 그룹이 없어요. 새로 만들거나 친구의 코드로 들어가세요.</Body> : null}
+      {groups?.length === 0 ? <Body>{t.home.empty}</Body> : null}
       {groups?.length && !adding ? (
-        <Button label="+ 그룹 추가하기" kind="plain" onPress={() => setAdding(true)} />
+        <Button label={t.home.add} kind="plain" onPress={() => setAdding(true)} />
       ) : (
         <>
           <Card>
-            <Note>친구에게 받은 코드</Note>
+            <Note>{t.home.codeFromFriend}</Note>
             <Field
               value={code}
               onChangeText={setCode}
@@ -72,7 +73,7 @@ export default function Home() {
             />
             <Problem error={join.error} />
             <Button
-              label="코드로 들어가기"
+              label={t.home.enter}
               disabled={join.busy || code.trim().length < 6}
               onPress={() =>
                 join.run(async () => {
@@ -84,11 +85,11 @@ export default function Home() {
             />
           </Card>
           <Card>
-            <Note>새 그룹 이름</Note>
-            <Field value={name} onChangeText={setName} placeholder="우리" maxLength={30} />
+            <Note>{t.home.newName}</Note>
+            <Field value={name} onChangeText={setName} placeholder={t.home.namePlaceholder} maxLength={30} />
             <Problem error={create.error} />
             <Button
-              label="그룹 만들기"
+              label={t.home.create}
               kind="plain"
               disabled={create.busy || !name.trim()}
               onPress={() =>
@@ -103,12 +104,12 @@ export default function Home() {
         </>
       )}
       <TextButton
-        label="로그아웃"
+        label={t.common.logOut}
         onPress={() =>
-          Alert.alert('로그아웃할까요?', undefined, [
-            { text: '취소', style: 'cancel' },
+          Alert.alert(t.home.askLogOut, undefined, [
+            { text: t.common.cancel, style: 'cancel' },
             {
-              text: '로그아웃',
+              text: t.common.logOut,
               style: 'destructive',
               onPress: async () => {
                 await forgetDevice();

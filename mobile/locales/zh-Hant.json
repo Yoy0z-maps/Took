@@ -1,0 +1,12 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Took!",
+    "NSPhotoLibraryUsageDescription": "用來選擇大頭貼照片。",
+    "NSPhotoLibraryAddUsageDescription": "用來把分享卡片儲存到照片。"
+  },
+  "android": {
+    "app_name": "Took!",
+    "took_widget_display_name": "Took!",
+    "took_widget_description": "顯示輪到你的時候，以及朋友最近畫的畫。"
+  }
+}

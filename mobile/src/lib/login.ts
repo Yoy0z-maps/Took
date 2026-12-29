@@ -2,6 +2,7 @@ import * as Apple from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { supabase, SUPABASE_URL } from './supabase';
+import { t } from '@/i18n';
 
 const REDIRECT = 'took://auth/callback';
 
@@ -16,7 +17,7 @@ export async function loginWithBrowser(provider: 'google' | 'kakao'): Promise<vo
   if (result.type !== 'success') return;
   const params = new URL(result.url).searchParams;
   const code = params.get('code');
-  if (!code) throw new Error('로그인하지 못했어요. 다시 시도해 주세요.');
+  if (!code) throw new Error(t.login.failed);
   const exchanged = await supabase.auth.exchangeCodeForSession(code);
   if (exchanged.error) throw exchanged.error;
 }
@@ -33,7 +34,7 @@ export async function loginWithApple(): Promise<void> {
     if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return;
     throw e;
   }
-  if (!credential.identityToken) throw new Error('로그인하지 못했어요. 다시 시도해 주세요.');
+  if (!credential.identityToken) throw new Error(t.login.failed);
   const { error } = await supabase.auth.signInWithIdToken({
     provider: 'apple',
     token: credential.identityToken,

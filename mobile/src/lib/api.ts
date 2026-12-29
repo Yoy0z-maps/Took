@@ -1,6 +1,7 @@
 import { fetch } from 'expo/fetch';
 import { File, Paths } from 'expo-file-system';
 import type { Stroke } from '@/drawing/strokes';
+import { language, t, timeZone } from '@/i18n';
 import type { WidgetResponse } from '@/widget/content';
 import type { GameFeedback, GameMode, GameView, PastGame, TodayGames } from './games';
 import { supabase, SUPABASE_URL } from './supabase';
@@ -100,6 +101,7 @@ async function send(method: string, path: string, body?: object, key?: string) {
   const { data } = await supabase.auth.getSession();
   const headers: Record<string, string> = {
     Authorization: `Bearer ${data.session?.access_token ?? ''}`,
+    'X-Took-Language': language,
   };
   const form = body instanceof FormData;
   if (body && !form) headers['Content-Type'] = 'application/json';
@@ -112,13 +114,13 @@ async function send(method: string, path: string, body?: object, key?: string) {
       body: form ? body : body && JSON.stringify(body),
     });
   } catch {
-    throw new ApiError('OFFLINE', '인터넷 연결을 확인해 주세요.');
+    throw new ApiError('OFFLINE', t.common.noInternet);
   }
   if (response.ok) return response;
   const failure = await response.json().catch(() => null);
   throw new ApiError(
     failure?.error?.code ?? 'UNKNOWN',
-    failure?.error?.message ?? '잠시 후 다시 시도해 주세요.',
+    failure?.error?.message ?? t.common.tryLater,
   );
 }
 
@@ -147,7 +149,7 @@ export const api = {
     await send('DELETE', '/api/v1/me/device', { token });
   },
   groups: () => json<Group[]>('GET', '/groups'),
-  createGroup: (name: string) => json<Group>('POST', '/groups', { name }),
+  createGroup: (name: string) => json<Group>('POST', '/groups', { name, time_zone: timeZone() }),
   joinGroup: (code: string) => json<Group>('POST', '/groups/join', { code }),
   group: (id: string) => json<Group>('GET', `/groups/${id}`),
   removeMember: async (id: string, userId: string) => {

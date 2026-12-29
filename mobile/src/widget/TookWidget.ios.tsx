@@ -96,11 +96,13 @@ const TookWidget = (props: WidgetContent, environment: WidgetEnvironment) => {
   );
 };
 
+// 위젯 안에서는 휴대폰의 언어를 알 수 없어, 앱을 처음 열기 전에는 이름만 보여 준다.
 export default createWidget<WidgetContent>('TookWidget', TookWidget, {
-  group: '툭!',
-  headline: '앱을 열어 시작해요',
+  group: '',
+  headline: 'Took!',
   detail: '',
   image: '',
+  imageLabel: '',
   button: '',
   url: 'took://',
   buttonUrl: 'took://',

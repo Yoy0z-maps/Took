@@ -1,5 +1,6 @@
 import { FilterMode, ImageFormat, MipmapMode, PaintStyle, Skia, StrokeCap, StrokeJoin, type SkImage, type SkPathBuilder } from '@shopify/react-native-skia';
 import { RING, RING_COLOR, ringXs } from '@/components/sketch';
+import { t } from '@/i18n';
 import { INK } from '@/theme';
 
 /** 그림은 화면 크기와 상관없이 1080×1080 좌표로 저장한다. */
@@ -27,7 +28,7 @@ export function trace(builder: SkPathBuilder, p: number[], scale = 1): void {
 
 export function renderImage(strokes: Stroke[], size = CANVAS_SIZE): SkImage {
   const surface = Skia.Surface.MakeOffscreen(size, size);
-  if (!surface) throw new Error('그림을 저장할 수 없어요.');
+  if (!surface) throw new Error(t.image.cantSave);
   const canvas = surface.getCanvas();
   const scale = size / CANVAS_SIZE;
   canvas.drawColor(Skia.Color('white'));
@@ -45,7 +46,7 @@ export function renderImage(strokes: Stroke[], size = CANVAS_SIZE): SkImage {
   }
   surface.flush();
   const image = surface.makeImageSnapshot().makeNonTextureImage();
-  if (!image) throw new Error('그림을 저장할 수 없어요.');
+  if (!image) throw new Error(t.image.cantSave);
   return image;
 }
 
@@ -57,7 +58,7 @@ export const renderPng = (strokes: Stroke[], size = CANVAS_SIZE): Uint8Array =>
 export function squarePng(encoded: Uint8Array, size: number): Uint8Array {
   const image = Skia.Image.MakeImageFromEncoded(Skia.Data.fromBytes(encoded));
   const surface = Skia.Surface.MakeOffscreen(size, size);
-  if (!image || !surface) throw new Error('사진을 읽을 수 없어요.');
+  if (!image || !surface) throw new Error(t.image.cantReadPhoto);
   const side = Math.min(image.width(), image.height());
   const from = Skia.XYWHRect((image.width() - side) / 2, (image.height() - side) / 2, side, side);
   const canvas = surface.getCanvas();
@@ -65,7 +66,7 @@ export function squarePng(encoded: Uint8Array, size: number): Uint8Array {
   canvas.drawImageRectOptions(image, from, Skia.XYWHRect(0, 0, size, size), FilterMode.Linear, MipmapMode.Linear);
   surface.flush();
   const small = surface.makeImageSnapshot().makeNonTextureImage();
-  if (!small) throw new Error('사진을 저장할 수 없어요.');
+  if (!small) throw new Error(t.image.cantSavePhoto);
   return small.encodeToBytes(ImageFormat.PNG);
 }
 
@@ -73,7 +74,7 @@ export function squarePng(encoded: Uint8Array, size: number): Uint8Array {
 export function sketchbookPng(encoded: Uint8Array, size = 480): Uint8Array {
   const image = Skia.Image.MakeImageFromEncoded(Skia.Data.fromBytes(encoded));
   const surface = Skia.Surface.MakeOffscreen(size, size);
-  if (!image || !surface) throw new Error('그림을 읽을 수 없어요.');
+  if (!image || !surface) throw new Error(t.image.cantRead);
   const canvas = surface.getCanvas();
   const top = size * 0.05;
   const line = size * 0.016;
@@ -112,6 +113,6 @@ export function sketchbookPng(encoded: Uint8Array, size = 480): Uint8Array {
   }
   surface.flush();
   const done = surface.makeImageSnapshot().makeNonTextureImage();
-  if (!done) throw new Error('그림을 저장할 수 없어요.');
+  if (!done) throw new Error(t.image.cantSave);
   return done.encodeToBytes(ImageFormat.PNG);
 }

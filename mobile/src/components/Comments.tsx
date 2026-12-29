@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/Avatars';
 import { Button, Card, Field, Note, Problem, Title, useAction } from '@/components/ui';
+import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { time } from '@/lib/time';
@@ -26,10 +27,10 @@ export function Comments({ roundId }: { roundId: string }) {
       await reload();
     });
   const remove = (commentId: string) =>
-    Alert.alert('댓글을 지울까요?', undefined, [
-      { text: '취소', style: 'cancel' },
+    Alert.alert(t.comments.ask, undefined, [
+      { text: t.common.cancel, style: 'cancel' },
       {
-        text: '지우기',
+        text: t.comments.remove,
         style: 'destructive',
         onPress: () =>
           run(async () => {
@@ -42,10 +43,10 @@ export function Comments({ roundId }: { roundId: string }) {
 
   return (
     <>
-      <Title>{comments?.length ? `댓글 ${comments.length}` : '댓글'}</Title>
+      <Title>{comments?.length ? t.comments.count(comments.length) : t.comments.title}</Title>
       <Card>
         <Problem error={error} onRetry={reload} />
-        {comments?.length === 0 ? <Note>첫 댓글을 남겨 보세요.</Note> : null}
+        {comments?.length === 0 ? <Note>{t.comments.empty}</Note> : null}
         {comments?.map((comment) => {
           const mine = comment.user_id === profile?.user_id;
           return (
@@ -56,16 +57,16 @@ export function Comments({ roundId }: { roundId: string }) {
                 <Text style={styles.body}>{comment.body}</Text>
               </View>
               {mine ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="내 댓글 지우기" hitSlop={12} onPress={() => remove(comment.id)}>
-                  <Text style={styles.name}>지우기</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={t.comments.removeMine} hitSlop={12} onPress={() => remove(comment.id)}>
+                  <Text style={styles.name}>{t.comments.remove}</Text>
                 </Pressable>
               ) : null}
             </View>
           );
         })}
-        <Field value={text} onChangeText={setText} placeholder="댓글을 적어 주세요" maxLength={200} returnKeyType="send" onSubmitEditing={() => text.trim() && send()} />
+        <Field value={text} onChangeText={setText} placeholder={t.comments.placeholder} maxLength={200} returnKeyType="send" onSubmitEditing={() => text.trim() && send()} />
         <Problem error={failed} />
-        <Button label="댓글 달기" disabled={busy || !text.trim()} onPress={send} />
+        <Button label={t.comments.add} disabled={busy || !text.trim()} onPress={send} />
       </Card>
     </>
   );

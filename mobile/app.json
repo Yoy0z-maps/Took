@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "툭!",
+    "name": "Took!",
     "slug": "took",
     "scheme": "took",
     "version": "0.1.0",
@@ -10,7 +10,10 @@
     "ios": {
       "bundleIdentifier": "com.yoy0zmaps.took",
       "supportsTablet": false,
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
+      }
     },
     "android": {
       "package": "com.yoy0zmaps.took",
@@ -36,7 +39,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "프로필 사진으로 쓸 사진을 고르기 위해 필요해요.",
+          "photosPermission": "Took! needs this so you can choose a profile photo.",
           "cameraPermission": false,
           "microphonePermission": false
         }
@@ -44,9 +47,21 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "프로필 사진으로 쓸 사진을 고르기 위해 필요해요.",
-          "savePhotosPermission": "공유 카드를 사진에 저장하기 위해 필요해요.",
+          "photosPermission": "Took! needs this so you can choose a profile photo.",
+          "savePhotosPermission": "Took! needs this to save share cards to your photos.",
           "granularPermissions": []
+        }
+      ],
+      [
+        "./plugins/withWidgetLanguages",
+        {
+          "descriptions": {
+            "ko": "내 차례와 친구의 최근 그림을 보여줘요.",
+            "en": "See when it's your turn and what your friends just drew.",
+            "ja": "自分の番と、友だちが最近描いた絵を表示します。",
+            "zh-Hans": "显示轮到你的时候，以及朋友最近画的画。",
+            "zh-Hant": "顯示輪到你的時候，以及朋友最近畫的畫。"
+          }
         }
       ],
       [
@@ -57,8 +72,8 @@
           "widgets": [
             {
               "name": "TookWidget",
-              "displayName": "툭!",
-              "description": "내 차례와 친구의 최근 그림을 보여줘요.",
+              "displayName": "Took!",
+              "description": "See when it's your turn and what your friends just drew.",
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
@@ -78,10 +93,38 @@
       "expo-router",
       "expo-sqlite",
       "expo-web-browser",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "ko",
+              "en",
+              "ja",
+              "zh-Hans",
+              "zh-Hant"
+            ],
+            "android": [
+              "ko",
+              "en",
+              "ja",
+              "zh-Hans",
+              "zh-Hant"
+            ]
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "locales": {
+      "ko": "./locales/ko.json",
+      "en": "./locales/en.json",
+      "ja": "./locales/ja.json",
+      "zh-Hans": "./locales/zh-Hans.json",
+      "zh-Hant": "./locales/zh-Hant.json"
     }
   }
 }

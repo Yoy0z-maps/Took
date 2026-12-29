@@ -4,11 +4,10 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Comments } from '@/components/Comments';
 import { Flipbook } from '@/components/Flipbook';
 import { Body, Drawing, Loading, Note, Problem, Screen, Title } from '@/components/ui';
-import { api, type Role } from '@/lib/api';
+import { t } from '@/i18n';
+import { api } from '@/lib/api';
 import { useLoad } from '@/lib/useLoad';
 import { HAND, INK } from '@/theme';
-
-const DID: Record<Role, string> = { HINT: '힌트', DRAW: '그림', DESCRIBE: '설명', GUESS: '정답 맞히기' };
 
 const Words = ({ children }: { children: string | null }) => <Text style={styles.words}>{children}</Text>;
 
@@ -26,24 +25,24 @@ export default function ResultScreen() {
     );
   }
   const pages = [
-    { label: `${result.prompt_seq}번 제시어`, content: <Words>{result.prompt}</Words> },
+    { label: t.round.prompt(result.prompt_seq), content: <Words>{result.prompt}</Words> },
     ...result.steps.map((step, i) => ({
-      label: `${i + 1}. ${step.nickname} · ${DID[step.role]}`,
+      label: `${i + 1}. ${step.nickname} · ${t.round.did[step.role]}`,
       content: step.drawing_url ? (
-        <Drawing path={step.drawing_url} label={`${step.nickname}님의 그림`} />
+        <Drawing path={step.drawing_url} label={t.common.drawingBy(step.nickname)} />
       ) : (
         <Words>{step.text}</Words>
       ),
     })),
     {
-      label: '결과',
+      label: t.round.result,
       content: (
         <View style={styles.end}>
-          <Note>처음 제시어</Note>
+          <Note>{t.round.first}</Note>
           <Title>{result.prompt}</Title>
-          <Note>마지막 답</Note>
+          <Note>{t.round.last}</Note>
           <Title>{result.steps.at(-1)?.text}</Title>
-          <Body>{result.guessed_correctly ? '마지막까지 잘 전해졌어요!' : '중간에 다른 이야기가 됐어요.'}</Body>
+          <Body>{result.guessed_correctly ? t.round.kept : t.round.changed}</Body>
         </View>
       ),
     },

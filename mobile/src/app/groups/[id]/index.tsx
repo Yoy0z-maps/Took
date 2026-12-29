@@ -5,14 +5,13 @@ import { PersonRow } from '@/components/Avatars';
 import { GamesToday } from '@/components/GamesToday';
 import { Crayon, Doodle } from '@/components/sketch';
 import { Body, Button, Card, Loading, Note, Problem, Row, Screen, TextButton, Title, useAction } from '@/components/ui';
+import { t } from '@/i18n';
 import { api, type Group, type PastRound, type Round, type Step } from '@/lib/api';
 import { isToday, time } from '@/lib/time';
 import { useLoad } from '@/lib/useLoad';
 import { refreshWidget, showInWidget } from '@/lib/widgetSync';
 import { registerDevice, shouldAskForPush } from '@/push';
 import { CRAYON, HAND, INK } from '@/theme';
-
-const STATUS: Record<Step['status'], string> = { SUBMITTED: '완료', ACTIVE: '하는 중', WAITING: '기다리는 중', SKIPPED: '오늘은 불참' };
 
 export default function GroupScreen() {
   const { id, nudge: nudgeParam } = useLocalSearchParams<{ id: string; nudge?: string }>();
@@ -37,7 +36,7 @@ export default function GroupScreen() {
     nudge.run(async () => {
       setSent('');
       await api.nudge(id);
-      setSent('툭! 찔렀어요.');
+      setSent(t.group.nudged);
       await reload();
     });
 
@@ -65,16 +64,16 @@ export default function GroupScreen() {
   const canSitOut = (mine?.status === 'ACTIVE' || mine?.status === 'WAITING') && !me?.resting;
 
   const confirmSitOut = () =>
-    Alert.alert('오늘은 불참할까요?', '이번 릴레이는 쉬고 다음 사람에게 넘겨요. 이어받을 사람이 없으면 릴레이가 내일까지 쉬어요.', [
-      { text: '취소', style: 'cancel' },
+    Alert.alert(t.group.askSitOut, t.group.sitOutMeans, [
+      { text: t.common.cancel, style: 'cancel' },
       {
-        text: '불참하기',
+        text: t.group.sitOutYes,
         onPress: () =>
           sitOut.run(async () => {
             const { rest_until } = await api.sitOut(id);
             refreshWidget();
             await reload();
-            if (rest_until) Alert.alert('내일까지 쉬어요', `${time(rest_until)}에 다시 이어져요. 그 전에 마음이 바뀌면 바로 해도 돼요.`);
+            if (rest_until) Alert.alert(t.group.rested, t.group.restedUntil(time(rest_until)));
           }),
       },
     ]);
@@ -91,13 +90,13 @@ export default function GroupScreen() {
               onPress={() => router.push({ pathname: '/groups/[id]/settings', params: { id } })}
               style={styles.settings}
             >
-              <Text style={styles.settingsText}>설정</Text>
+              <Text style={styles.settingsText}>{t.common.settings}</Text>
             </Pressable>
           ),
         }}
       />
       <View>
-        <Title>{`우리는 ${group.day}일째 하는 중`}</Title>
+        <Title>{t.group.day(group.day)}</Title>
         <Crayon width={190} color={CRAYON.yellow} />
         <Doodle name="heart" fill={CRAYON.pink} size={36} style={styles.heart} />
       </View>
@@ -105,17 +104,17 @@ export default function GroupScreen() {
       <Today group={group} round={round} last={history[0]} />
       {round ? (
         <Card>
-          <Note>지금은</Note>
+          <Note>{t.group.now}</Note>
           <Title>{turnTitle(mine?.status === 'ACTIVE', active)}</Title>
           {round.steps.map((step) => (
             <PersonRow key={step.user_id} person={step} index={Math.max(0, group.members.findIndex((m) => m.user_id === step.user_id))} strong={step.status === 'ACTIVE'}>
-              {step.resting ? '내일까지 쉬는 중' : STATUS[step.status]}
+              {step.resting ? t.group.resting : t.group.status[step.status]}
             </PersonRow>
           ))}
-          {!mine ? <Note>이번 릴레이는 구경하고 다음부터 함께해요.</Note> : null}
+          {!mine ? <Note>{t.group.watching}</Note> : null}
           {mine?.status === 'ACTIVE' ? (
             <Button
-              label={me?.resting ? '마음이 바뀌었어요, 할래요' : '시작하기'}
+              label={me?.resting ? t.group.changedMind : t.group.start}
               kind={me?.resting ? 'plain' : 'main'}
               onPress={() => router.push({ pathname: '/turns/[id]', params: { id: mine.turn_id } })}
             />
@@ -125,18 +124,18 @@ export default function GroupScreen() {
           ) : null}
           {sent && round.nudge_available_at ? <Note>{sent}</Note> : null}
           <Problem error={nudge.error} />
-          {canSitOut ? <TextButton label="오늘은 불참하기" disabled={sitOut.busy} onPress={confirmSitOut} /> : null}
+          {canSitOut ? <TextButton label={t.group.sitOut} disabled={sitOut.busy} onPress={confirmSitOut} /> : null}
           <Problem error={sitOut.error} />
         </Card>
       ) : null}
       {games ? <GamesToday groupId={id} games={games} /> : null}
       <PushInvite />
-      {history.length ? <Title>지난 릴레이</Title> : null}
+      {history.length ? <Title>{t.group.past}</Title> : null}
       {history.map((past) => (
         <Row
           key={past.round_id}
           title={`${past.prompt_seq}. ${past.prompt}`}
-          detail={[past.guessed_correctly ? '맞혔어요' : '못 맞혔어요', past.comment_count ? `댓글 ${past.comment_count}` : ''].filter(Boolean).join(' · ')}
+          detail={[past.guessed_correctly ? t.group.guessed : t.group.missed, past.comment_count ? t.group.comments(past.comment_count) : ''].filter(Boolean).join(' · ')}
           onPress={() => router.push({ pathname: '/rounds/[id]', params: { id: past.round_id } })}
         />
       ))}
@@ -145,8 +144,8 @@ export default function GroupScreen() {
 }
 
 function turnTitle(mine: boolean, active?: Step) {
-  if (active?.resting) return '오늘은 쉬어 가요';
-  return mine ? '네 차례야!' : `${active?.nickname ?? '친구'}님 차례`;
+  if (active?.resting) return t.group.restToday;
+  return mine ? t.group.yourTurn : t.group.turnOf(active?.nickname ?? t.common.friend);
 }
 
 /** 제시어는 정답이므로, 아직 못 본 사람에게는 완성될 때까지 가린다. */
@@ -154,17 +153,17 @@ function Today({ group, round, last }: { group: Group; round: Round | null; last
   if (round) {
     return (
       <Card>
-        <Note>{`오늘의 주제 · ${round.prompt_seq}번째`}</Note>
+        <Note>{t.group.nth(round.prompt_seq)}</Note>
         <Title>{round.prompt ?? '? ? ?'}</Title>
-        {round.prompt ? null : <Note>릴레이가 완성되면 공개돼요.</Note>}
+        {round.prompt ? null : <Note>{t.group.hidden}</Note>}
       </Card>
     );
   }
-  const next = group.next_open_at ? `다음 주제는 ${time(group.next_open_at)}에 열려요.` : '';
+  const next = group.next_open_at ? t.group.next(time(group.next_open_at)) : '';
   if (last && isToday(last.closed_at)) {
     return (
       <Card>
-        <Note>오늘의 주제 · 완성!</Note>
+        <Note>{t.group.todayDone}</Note>
         <Title>{last.prompt}</Title>
         <Body>{next}</Body>
       </Card>
@@ -173,17 +172,17 @@ function Today({ group, round, last }: { group: Group; round: Round | null; last
   if (next) {
     return (
       <Card>
-        <Note>오늘의 주제</Note>
-        <Title>곧 시작해요</Title>
+        <Note>{t.group.today}</Note>
+        <Title>{t.group.soon}</Title>
         <Body>{next}</Body>
       </Card>
     );
   }
   return (
     <Card>
-      <Title>친구를 초대해요</Title>
-      <Body>두 명부터 시작할 수 있어요. 초대 코드를 친구에게 보내 주세요.</Body>
-      <Button label="초대 코드 보기" onPress={() => router.push({ pathname: '/groups/[id]/settings', params: { id: group.id } })} />
+      <Title>{t.group.invite}</Title>
+      <Body>{t.group.inviteHow}</Body>
+      <Button label={t.group.seeCode} onPress={() => router.push({ pathname: '/groups/[id]/settings', params: { id: group.id } })} />
     </Card>
   );
 }
@@ -197,9 +196,9 @@ function PushInvite() {
   if (!asking) return null;
   return (
     <Card>
-      <Body>내 차례가 되거나 친구가 툭! 찌르면 알려 드릴까요?</Body>
+      <Body>{t.group.askPush}</Body>
       <Button
-        label="알림 받기"
+        label={t.group.allowPush}
         kind="plain"
         onPress={() => {
           setAsking(false);
@@ -222,8 +221,8 @@ function NudgeButton({ availableAt, name, busy, onPress }: NudgeProps) {
   const early = new Date(availableAt).getTime() > Date.now();
   return (
     <>
-      <Button label={`${name}님 툭! 재촉하기`} kind="nudge" disabled={busy || early} onPress={onPress} />
-      {early ? <Note>{`${time(availableAt)}부터 찌를 수 있어요.`}</Note> : null}
+      <Button label={t.group.nudge(name)} kind="nudge" disabled={busy || early} onPress={onPress} />
+      {early ? <Note>{t.group.nudgeFrom(time(availableAt))}</Note> : null}
     </>
   );
 }

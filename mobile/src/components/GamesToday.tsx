@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SketchBox } from '@/components/sketch';
 import { Card, Note, TextButton, Title } from '@/components/ui';
-import { GAMES, gameStatus, type TodayGame, type TodayGames } from '@/lib/games';
+import { t } from '@/i18n';
+import { gameStatus, type TodayGame, type TodayGames } from '@/lib/games';
 import { CRAYON, HAND, INK, SOFT } from '@/theme';
 
 /** 그룹 화면의 오늘의 게임. 켜 둔 게임이 없으면 고르러 가는 길만 보여 준다. */
@@ -10,22 +11,22 @@ export function GamesToday({ groupId, games }: { groupId: string; games: TodayGa
   const more = () => router.push({ pathname: '/groups/[id]/games', params: { id: groupId } });
   return (
     <Card>
-      <Note>오늘의 게임</Note>
+      <Note>{t.today.title}</Note>
       {games.games.length ? null : (
         <>
-          <Title>같이 할 게임을 골라요</Title>
-          <Note>그림 대결, 4초 챌린지, 라이어 게임이 있어요.</Note>
+          <Title>{t.today.pick}</Title>
+          <Note>{t.today.list}</Note>
         </>
       )}
       {games.games.map((game) => (
-        <GameRow key={game.mode} game={game} minPlayers={games.min_players[game.mode]} />
+        <GameRow key={game.mode} game={game} minPlayers={games.min_players[game.mode]} opensAt={games.opens_at} />
       ))}
-      <TextButton label={games.games.length ? '게임 고르기 · 지난 게임' : '게임 고르기'} onPress={more} />
+      <TextButton label={games.games.length ? t.today.choosePast : t.today.choose} onPress={more} />
     </Card>
   );
 }
 
-function GameRow({ game, minPlayers }: { game: TodayGame; minPlayers: number }) {
+function GameRow({ game, minPlayers, opensAt }: { game: TodayGame; minPlayers: number; opensAt: string }) {
   const { session } = game;
   const todo = Boolean(session?.todo);
   return (
@@ -38,10 +39,10 @@ function GameRow({ game, minPlayers }: { game: TodayGame; minPlayers: number }) 
     >
       <SketchBox fill={todo ? CRAYON.yellow : 'white'} lineWidth={1.4} radius={14} style={styles.row}>
         <View style={styles.words}>
-          <Text style={styles.name}>{GAMES[game.mode].name}</Text>
-          <Text style={[styles.status, todo && { color: INK }]}>{gameStatus(game, minPlayers)}</Text>
+          <Text style={styles.name}>{t.modes[game.mode].name}</Text>
+          <Text style={[styles.status, todo && { color: INK }]}>{gameStatus(game, minPlayers, opensAt)}</Text>
         </View>
-        {session ? <Text style={styles.go}>{todo ? '하러 가기' : '보기'}</Text> : null}
+        {session ? <Text style={styles.go}>{todo ? t.today.go : t.today.see}</Text> : null}
       </SketchBox>
     </Pressable>
   );

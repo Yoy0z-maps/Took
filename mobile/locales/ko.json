@@ -1,0 +1,12 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "툭!",
+    "NSPhotoLibraryUsageDescription": "프로필 사진으로 쓸 사진을 고르기 위해 필요해요.",
+    "NSPhotoLibraryAddUsageDescription": "공유 카드를 사진에 저장하기 위해 필요해요."
+  },
+  "android": {
+    "app_name": "툭!",
+    "took_widget_display_name": "툭!",
+    "took_widget_description": "내 차례와 친구의 최근 그림을 보여줘요."
+  }
+}

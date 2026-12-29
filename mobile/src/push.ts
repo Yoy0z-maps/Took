@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { api } from './lib/api';
+import { t } from '@/i18n';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -22,7 +23,7 @@ export async function shouldAskForPush(): Promise<boolean> {
 export async function registerDevice(ask = false): Promise<void> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
-      name: '차례와 툭!',
+      name: t.push.channel,
       importance: Notifications.AndroidImportance.HIGH,
     });
   }

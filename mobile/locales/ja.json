@@ -1,0 +1,12 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Took!",
+    "NSPhotoLibraryUsageDescription": "プロフィール写真を選ぶために使います。",
+    "NSPhotoLibraryAddUsageDescription": "シェア用のカードを写真に保存するために使います。"
+  },
+  "android": {
+    "app_name": "Took!",
+    "took_widget_display_name": "Took!",
+    "took_widget_description": "自分の番と、友だちが最近描いた絵を表示します。"
+  }
+}

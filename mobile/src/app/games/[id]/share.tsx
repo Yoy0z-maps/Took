@@ -1,24 +1,24 @@
-import { Gaegu_700Bold } from '@expo-google-fonts/gaegu/700Bold';
 import { useTypeface } from '@shopify/react-native-skia';
 import { File, Paths } from 'expo-file-system';
 import { useLocalSearchParams } from 'expo-router';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Check } from '@/components/Agreements';
 import { SketchBox } from '@/components/sketch';
 import { Button, Card, Loading, Note, Problem, Screen, useAction } from '@/components/ui';
+import { t } from '@/i18n';
 import { api } from '@/lib/api';
-import { RATIOS, renderCard, type CardSpec, type Ratio } from '@/share/card';
+import { makePen, RATIOS, renderCard, type CardSpec, type Ratio } from '@/share/card';
 import { specOf, templatesOf, type Shown, type Template } from '@/share/templates';
 import { useLoad } from '@/lib/useLoad';
-import { CRAYON, HAND, INK } from '@/theme';
+import { CRAYON, HAND, HANDS, INK } from '@/theme';
 
 const SIZES: [Ratio, string][] = [
-  ['9:16', '스토리'],
-  ['4:5', '피드'],
-  ['1:1', '정사각형'],
+  ['9:16', t.share.story],
+  ['4:5', t.share.feed],
+  ['1:1', t.share.square],
 ];
 
 /** 미리 보기로 만든 파일을 그대로 저장하고 공유한다. */
@@ -30,7 +30,18 @@ export default function ShareScreen() {
     return { templates: templatesOf(game), game, group };
   }, [id]);
   const { data, error, reload } = useLoad(load);
-  const face = useTypeface(Gaegu_700Bold);
+  // 친구의 이름은 다른 언어일 수 있어, 내 언어의 글꼴에 없는 글자는 다른 글꼴에서 찾는다.
+  const [ko, ja, hans, hant] = [
+    useTypeface(HANDS.Gaegu_700Bold),
+    useTypeface(HANDS.YuseiMagic_400Regular),
+    useTypeface(HANDS.ZCOOLKuaiLe_400Regular),
+    useTypeface(HANDS.LXGWWenKaiTC_700Bold),
+  ];
+  const pens = useMemo(() => {
+    if (!ko || !ja || !hans || !hant) return null;
+    const faces = { Gaegu_700Bold: ko, YuseiMagic_400Regular: ja, ZCOOLKuaiLe_400Regular: hans, LXGWWenKaiTC_700Bold: hant };
+    return { text: makePen([faces[HAND], ko, ja, hans, hant]), logo: makePen([ko]) };
+  }, [ko, ja, hans, hant]);
   const [key, setKey] = useState<string | null>(null);
   const [ratio, setRatio] = useState<Ratio>('9:16');
   const [shown, setShown] = useState<Shown>({ name: false, group: false, date: false });
@@ -53,10 +64,10 @@ export default function ShareScreen() {
   useEffect(prepare, [prepare]);
 
   useEffect(() => {
-    if (!make || make.key !== chosen || !face) return;
+    if (!make || make.key !== chosen || !pens) return;
     try {
       const next = new File(Paths.cache, `took-${Date.now()}.png`);
-      next.write(renderCard(make.spec(shown), ratio, face));
+      next.write(renderCard(make.spec(shown), ratio, pens.text, pens.logo));
       setFile(next);
       setSaved(false);
       return () => {
@@ -65,7 +76,7 @@ export default function ShareScreen() {
     } catch (e) {
       setFailed(e as Error);
     }
-  }, [make, chosen, face, shown, ratio]);
+  }, [make, chosen, pens, shown, ratio]);
 
   if (!data) {
     return error ? (
@@ -79,7 +90,7 @@ export default function ShareScreen() {
   if (!template) {
     return (
       <Screen>
-        <Note>공유할 수 있는 그림이 없어요.</Note>
+        <Note>{t.share.nothing}</Note>
       </Screen>
     );
   }
@@ -94,7 +105,7 @@ export default function ShareScreen() {
       // Android 10부터는 권한 없이 저장할 수 있다.
       if (Platform.OS === 'ios' || Number(Platform.Version) < 29) {
         const { granted } = await MediaLibrary.requestPermissionsAsync(true);
-        if (!granted) throw new Error('설정에서 사진 저장을 허용해 주세요.');
+        if (!granted) throw new Error(t.share.allowPhotos);
       }
       await MediaLibrary.Asset.create(file!.uri);
       setSaved(true);
@@ -117,20 +128,20 @@ export default function ShareScreen() {
         ))}
       </View>
       <View style={[styles.preview, { aspectRatio: w / h, width: ratio === '9:16' ? '72%' : '100%' }]}>
-        {file ? <Image accessibilityLabel="공유 카드 미리 보기" source={{ uri: file.uri }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <Loading />}
+        {file ? <Image accessibilityLabel={t.share.preview} source={{ uri: file.uri }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <Loading />}
       </View>
       <Problem error={failed} onRetry={prepare} />
       <Card>
         {template.kind === 'REVEAL' ? null : (
-          <Check on={shown.name} label={template.kind === 'FINAL' ? '그린 친구들 이름 넣기' : '그린 사람 이름 넣기'} onPress={() => toggle('name')} />
+          <Check on={shown.name} label={template.kind === 'FINAL' ? t.share.names : t.share.name} onPress={() => toggle('name')} />
         )}
-        <Check on={shown.group} label="그룹 이름 넣기" onPress={() => toggle('group')} />
-        <Check on={shown.date} label="날짜 넣기" onPress={() => toggle('date')} />
+        <Check on={shown.group} label={t.share.group} onPress={() => toggle('group')} />
+        <Check on={shown.date} label={t.share.date} onPress={() => toggle('date')} />
       </Card>
       <Problem error={action.error} />
-      <Button label="공유하기" disabled={!file || action.busy} onPress={share} />
-      <Button label={saved ? '사진에 저장했어요' : '사진에 저장하기'} kind="plain" disabled={!file || action.busy || saved} onPress={save} />
-      {template.kind === 'MINE' || template.kind === 'REVEAL' ? null : <Note>친구가 그린 그림이 들어 있어요. 올리기 전에 한번 물어봐 주세요.</Note>}
+      <Button label={t.share.share} disabled={!file || action.busy} onPress={share} />
+      <Button label={saved ? t.share.saved : t.share.save} kind="plain" disabled={!file || action.busy || saved} onPress={save} />
+      {template.kind === 'MINE' || template.kind === 'REVEAL' ? null : <Note>{t.share.askFriend}</Note>}
     </Screen>
   );
 }

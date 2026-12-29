@@ -1,0 +1,12 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Took!",
+    "NSPhotoLibraryUsageDescription": "Took! needs this so you can choose a profile photo.",
+    "NSPhotoLibraryAddUsageDescription": "Took! needs this to save share cards to your photos."
+  },
+  "android": {
+    "app_name": "Took!",
+    "took_widget_display_name": "Took!",
+    "took_widget_description": "See when it's your turn and what your friends just drew."
+  }
+}

@@ -1,25 +1,12 @@
 import type { Stroke } from '@/drawing/strokes';
+import { t } from '@/i18n';
 import type { Profile } from './api';
+import { time } from './time';
 
 export type GameMode = 'BATTLE' | 'CHALLENGE' | 'LIAR';
 
-export const GAMES: Record<GameMode, { name: string; short: string; how: string }> = {
-  BATTLE: {
-    name: '그림 대결',
-    short: '같은 제시어를 60\u2060초 동안 그리고 투표해요.',
-    how: '모두 같은 제시어를 60\u2060초 동안 그려요. 누가 그렸는지 모르는 채로 투표하고, 툭AI도 한 표를 던져요.',
-  },
-  CHALLENGE: {
-    name: '4초 챌린지',
-    short: '한 사람이 4\u2060초씩, 그림 하나를 함께 그려요.',
-    how: '앞 친구의 그림에 딱 4\u2060초 동안 이어 그려요. 앞 그림은 지울 수 없어요. 다 그리면 툭AI가 점수를 매겨요.',
-  },
-  LIAR: {
-    name: '라이어 게임',
-    short: '한 명만 제시어를 몰라요. 그림을 보고 찾아요.',
-    how: '라이어는 제시어 대신 애매한 힌트만 받아요. 모두 60\u2060초 동안 그리고, 그림만 보고 라이어를 찾아요. 글자는 쓰지 않아요.',
-  },
-};
+/** 툭AI를 쓸 수 없는 그룹에는 툭AI 이야기를 빼고 알려 준다. */
+export const howToPlay = (mode: GameMode, ai: boolean) => t.modes[mode][ai ? 'how' : 'howNoAi'];
 
 export type GameStatus = 'OPEN' | 'VOTING' | 'COMPLETED' | 'INCOMPLETE';
 
@@ -38,6 +25,10 @@ export interface TodayGame {
 export interface TodayGames {
   enabled: GameMode[];
   ai_judge: boolean;
+  /** 이 그룹의 지역에서 툭AI를 쓸 수 있는가. */
+  ai_available: boolean;
+  /** 다음에 게임이 열리는 시각. */
+  opens_at: string;
   min_players: Record<GameMode, number>;
   games: TodayGame[];
 }
@@ -110,22 +101,16 @@ export interface GameView {
 }
 
 /** 오늘의 게임 카드에 보여 줄 한 줄. */
-export function gameStatus(game: TodayGame, minPlayers: number): string {
+export function gameStatus(game: TodayGame, minPlayers: number, opensAt: string): string {
   if (!game.session) {
-    return {
-      NEED_MEMBERS: `${minPlayers}명부터 할 수 있어요`,
-      BEFORE_OPEN: '오늘 오전 9시에 열려요',
-      TOMORROW: '내일 오전 9시에 열려요',
-      PREPARING: '제시어를 준비하고 있어요',
-    }[game.reason ?? 'PREPARING'];
+    if (game.reason === 'NEED_MEMBERS') return t.today.needMembers(minPlayers);
+    if (game.reason === 'BEFORE_OPEN' || game.reason === 'TOMORROW') return t.today.opens(time(opensAt));
+    return t.today.preparing;
   }
   const { status, todo, done, players } = game.session;
-  if (todo === 'DRAW') return game.mode === 'CHALLENGE' ? '네 차례야! 딱 4초' : `지금 그릴 수 있어요 · ${done}/${players}명 완료`;
-  if (todo === 'VOTE') return '그림이 다 모였어요. 투표해 주세요!';
-  if (status === 'OPEN') return `친구들이 그리는 중 · ${done}/${players}명 완료`;
-  if (status === 'VOTING') return '친구들이 투표하는 중';
-  return status === 'COMPLETED' ? '결과가 나왔어요!' : '오늘은 완성하지 못했어요';
+  if (todo === 'DRAW') return game.mode === 'CHALLENGE' ? t.today.fourSeconds : t.today.drawNow(done, players);
+  if (todo === 'VOTE') return t.today.vote;
+  if (status === 'OPEN') return t.today.drawing(done, players);
+  if (status === 'VOTING') return t.today.voting;
+  return status === 'COMPLETED' ? t.today.done : t.today.failed;
 }
-
-/** "2026-12-29" → "12월 29일" */
-export const dayLabel = (day: string) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일`;

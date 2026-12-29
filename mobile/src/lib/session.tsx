@@ -29,9 +29,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const userId = session?.user.id;
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+    const { data } = supabase.auth.onAuthStateChange((_, next) => {
       setSession(next);
-      if (event === 'SIGNED_OUT') clearWidget();
+      if (!next) clearWidget();
     });
     return () => data.subscription.unsubscribe();
   }, []);

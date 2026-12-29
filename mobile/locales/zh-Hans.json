@@ -1,0 +1,12 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Took!",
+    "NSPhotoLibraryUsageDescription": "用于选择头像照片。",
+    "NSPhotoLibraryAddUsageDescription": "用于把分享卡片保存到相册。"
+  },
+  "android": {
+    "app_name": "Took!",
+    "took_widget_display_name": "Took!",
+    "took_widget_description": "显示轮到你的时候，以及朋友最近画的画。"
+  }
+}

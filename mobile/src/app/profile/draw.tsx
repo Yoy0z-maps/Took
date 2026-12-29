@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button, Problem, Screen, useAction } from '@/components/ui';
 import { DrawingPad } from '@/drawing/DrawingPad';
 import { renderPng, type Stroke } from '@/drawing/strokes';
+import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import { AVATAR_SIZE } from '@/lib/avatar';
 import { useSession } from '@/lib/session';
@@ -16,7 +17,7 @@ export default function DrawProfile() {
       <DrawingPad strokes={strokes} onChange={setStrokes} />
       <Problem error={error} />
       <Button
-        label={busy ? '저장하는 중…' : '프로필 사진으로 쓰기'}
+        label={busy ? t.profile.saving : t.profile.use}
         disabled={busy || !strokes.length}
         onPress={() =>
           run(async () => {

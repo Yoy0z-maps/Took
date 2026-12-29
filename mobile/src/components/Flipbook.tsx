@@ -4,6 +4,7 @@ import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } f
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { SketchBox, SPIRAL_HEIGHT, Spiral } from '@/components/sketch';
+import { t } from '@/i18n';
 import { HAND, INK, SOFT } from '@/theme';
 
 /** 종이가 스프링을 넘어가는 각도. 뒤로 다 넘어가기 직전에 사라진다. */
@@ -75,12 +76,12 @@ export function Flipbook({ size, pages }: Props) {
         </View>
       </GestureDetector>
       <View style={styles.controls}>
-        <Turn label="이전 장" disabled={index === 0} onPress={back} />
-        <Text style={styles.count} accessibilityLabel={`${pages.length}장 중 ${index + 1}장`}>{`${index + 1} / ${pages.length}`}</Text>
+        <Turn label={t.book.back} disabled={index === 0} onPress={back} />
+        <Text style={styles.count} accessibilityLabel={t.book.page(index + 1, pages.length)}>{`${index + 1} / ${pages.length}`}</Text>
         {index === last ? (
-          <Turn label="처음부터" onPress={() => go(0)} />
+          <Turn label={t.book.restart} onPress={() => go(0)} />
         ) : (
-          <Turn label="다음 장" onPress={next} />
+          <Turn label={t.book.next} onPress={next} />
         )}
       </View>
     </View>

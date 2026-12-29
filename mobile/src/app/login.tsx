@@ -3,8 +3,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Crayon, Doodle } from '@/components/sketch';
 import { SocialButtons } from '@/components/SocialButtons';
 import { Button, Field, Note, Problem, Screen, useAction } from '@/components/ui';
+import { t } from '@/i18n';
 import { canUseTestLogin, loginForTest, loginWithApple, loginWithBrowser } from '@/lib/login';
-import { CRAYON, HAND, INK, SOFT } from '@/theme';
+import { APP_NAME, CRAYON, HAND, INK, LOGO, SOFT } from '@/theme';
 
 export default function Login() {
   const { busy, error, run } = useAction();
@@ -16,12 +17,12 @@ export default function Login() {
         <Doodle name="star" fill={CRAYON.yellow} size={44} style={{ position: 'absolute', top: 96, right: 34 }} />
         <Doodle name="heart" fill={CRAYON.pink} size={34} style={{ position: 'absolute', top: 214, left: 36 }} />
         <Doodle name="pencil" fill={CRAYON.green} size={56} style={{ position: 'absolute', top: 226, right: 42 }} />
-        <Text style={styles.logo}>툭!</Text>
-        <Crayon width={150} color={CRAYON.yellow} />
-        <Text style={styles.tagline}>친구끼리 이어 그리는 릴레이</Text>
+        <Text style={styles.logo}>{APP_NAME}</Text>
+        <Crayon width={210} color={CRAYON.yellow} />
+        <Text style={styles.tagline}>{t.login.tagline}</Text>
       </View>
       <Problem error={error} />
-      <Text style={styles.start}>간편하게 시작하기</Text>
+      <Text style={styles.start}>{t.login.start}</Text>
       <SocialButtons
         disabled={busy}
         onPress={(provider) => run(() => (provider === 'apple' ? loginWithApple() : loginWithBrowser(provider)))}
@@ -44,8 +45,8 @@ export default function Login() {
 
 const styles = StyleSheet.create({
   hero: { alignItems: 'center', paddingTop: 110, paddingBottom: 56 },
-  logo: { fontFamily: HAND, letterSpacing: -5.6, fontSize: 124, lineHeight: 140, color: INK },
-  tagline: { fontFamily: HAND, letterSpacing: -1.0, fontSize: 22, color: INK, marginTop: 10 },
+  logo: { fontFamily: LOGO, letterSpacing: -4.8, fontSize: 108, lineHeight: 140, color: INK },
+  tagline: { fontFamily: HAND, letterSpacing: -1.0, fontSize: 22, color: INK, marginTop: 10, textAlign: 'center' },
   start: { fontFamily: HAND, letterSpacing: -0.8, fontSize: 18, color: SOFT, textAlign: 'center' },
   test: { marginTop: 32, gap: 10 },
 });
