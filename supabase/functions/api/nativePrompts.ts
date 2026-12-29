@@ -40,7 +40,7 @@ const EN: Native = {
   rules: {
     RELAY:
       `Game: the first person draws the prompt, each person after that redraws the previous drawing from what they think it is, and the last person has to type the original prompt.
-keyword: a single noun ("Octopus") or an adjective plus a noun ("Sleepy lion"), matching the shape of the Korean. It has to be easy to type as a guess. category and liar_hint are null.`,
+keyword: a single noun ("Octopus"), an adjective plus a noun ("Sleepy lion"), or a noun doing one thing ("Cat lifting weights"), whichever sounds natural for the concept. Don't squeeze an action into a hyphenated adjective. It has to be easy to type as a guess. category and liar_hint are null.`,
     BATTLE: `Game: everyone draws the same prompt for 60 seconds, then votes for their favorite.
 keyword: a short, silly scene of up to 40 characters, like "A cat commuting to work". category: a broad group in one or two words. liar_hint is null.`,
     CHALLENGE: `Game: friends take turns adding to one drawing, 4 seconds each.
@@ -72,7 +72,7 @@ const JA: Native = {
   rules: {
     RELAY:
       `ゲーム：最初の人がお題を見て描き、次の人からは前の絵だけを見て想像で描き直し、最後の人が最初のお題を文字で当てます。
-keyword：韓国語の形に合わせて、名詞ひとつ（「タコ」）か、形容＋名詞（「眠そうなライオン」）。答えとして入力しやすい短さにします。categoryとliar_hintはnull。`,
+keyword：名詞ひとつ（「タコ」）、形容＋名詞（「眠そうなライオン」）、動作＋名詞（「筋トレするネコ」）のうち、内容に合う自然な形。答えとして入力しやすい短さにします。categoryとliar_hintはnull。`,
     BATTLE: `ゲーム：全員が同じお題を60秒で描き、いちばん好きな絵に投票します。
 keyword：「出勤するネコ」のような、短くてちょっとおかしな場面。28文字以内。category：広い分類。liar_hintはnull。`,
     CHALLENGE: `ゲーム：1人4秒ずつ交代で、1枚の絵を描き足していきます。
@@ -104,7 +104,7 @@ const HANS: Native = {
   rules: {
     RELAY:
       `玩法：第一个人看题目画画，后面的人只看前一幅画，猜着重新画一遍，最后一个人用文字猜出最初的题目。
-keyword：和韩语的形式对应，一个名词（“章鱼”），或形容词加名词（“犯困的狮子”）。要短，方便当作答案输入。category 和 liar_hint 为 null。`,
+keyword：一个名词（“章鱼”）、形容词加名词（“犯困的狮子”），或动作加名词（“健身的猫”），选最自然的说法。要短，方便当作答案输入。category 和 liar_hint 为 null。`,
     BATTLE: `玩法：所有人用60秒画同一个题目，然后投票选出最喜欢的一幅。
 keyword：简短又有点荒唐的画面，例如“赶着上班的猫”，20字以内。category：宽泛的分类。liar_hint 为 null。`,
     CHALLENGE: `玩法：每人4秒，轮流在同一幅画上接着画。
@@ -135,7 +135,7 @@ const HANT: Native = {
   rules: {
     RELAY:
       `玩法：第一個人看題目畫畫，後面的人只看前一幅畫，邊猜邊重新畫一次，最後一個人用文字猜出最初的題目。
-keyword：和韓語的形式對應，一個名詞（「章魚」），或形容詞加名詞（「想睡覺的獅子」）。要短，方便當作答案輸入。category 和 liar_hint 為 null。`,
+keyword：一個名詞（「章魚」）、形容詞加名詞（「想睡覺的獅子」），或動作加名詞（「健身的貓」），選最自然的說法。要短，方便當作答案輸入。category 和 liar_hint 為 null。`,
     BATTLE: `玩法：所有人用60秒畫同一個題目，然後投票選出最喜歡的一幅。
 keyword：簡短又有點荒謬的畫面，例如「趕著上班的貓」，20字以內。category：廣泛的分類。liar_hint 為 null。`,
     CHALLENGE: `玩法：每人4秒，輪流在同一幅畫上接著畫。
