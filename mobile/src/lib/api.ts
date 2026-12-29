@@ -1,0 +1,123 @@
+import { fetch } from 'expo/fetch';
+import { File, Paths } from 'expo-file-system';
+import type { WidgetResponse } from '@/widget/content';
+import { supabase, SUPABASE_URL } from './supabase';
+
+export type Role = 'HINT' | 'DRAW' | 'DESCRIBE' | 'GUESS';
+export interface Profile {
+  user_id: string;
+  nickname: string;
+}
+export interface Group {
+  id: string;
+  name: string;
+  owner_id: string;
+  join_code: string;
+  current_prompt_seq: number;
+  next_open_at: string | null;
+  members: Profile[];
+}
+export interface Round {
+  round_id: string;
+  prompt_seq: number;
+  opened_at: string;
+  steps: (Profile & { position: number; status: 'WAITING' | 'ACTIVE' | 'SUBMITTED' })[];
+  my_turn: {
+    turn_id: string;
+    role: Role;
+    status: 'WAITING' | 'ACTIVE' | 'SUBMITTED' | 'REMOVED';
+  } | null;
+  nudge_available_at: string | null;
+}
+export interface TurnInput {
+  role: Role;
+  kind: 'PROMPT' | 'TEXT' | 'DRAWING';
+  text: string | null;
+  drawing_url: string | null;
+}
+export interface Submitted {
+  round_id: string;
+  round_status: 'IN_PROGRESS' | 'COMPLETED';
+}
+export interface PastRound {
+  round_id: string;
+  prompt_seq: number;
+  prompt: string;
+  guessed_correctly: boolean;
+  closed_at: string;
+}
+export interface Result extends PastRound {
+  steps: { nickname: string; role: Role; text: string | null; drawing_url: string | null }[];
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** 서버가 주는 /api/v1/... 주소를 전체 주소로 바꾼다. */
+export const fullUrl = (path: string) => `${SUPABASE_URL}/functions/v1${path}`;
+
+async function send(method: string, path: string, body?: object, key?: string) {
+  const { data } = await supabase.auth.getSession();
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${data.session?.access_token ?? ''}`,
+  };
+  const form = body instanceof FormData;
+  if (body && !form) headers['Content-Type'] = 'application/json';
+  if (key) headers['Idempotency-Key'] = key;
+  let response;
+  try {
+    response = await fetch(fullUrl(path), {
+      method,
+      headers,
+      body: form ? body : body && JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError('OFFLINE', '인터넷 연결을 확인해 주세요.');
+  }
+  if (response.ok) return response;
+  const failure = await response.json().catch(() => null);
+  throw new ApiError(
+    failure?.error?.code ?? 'UNKNOWN',
+    failure?.error?.message ?? '잠시 후 다시 시도해 주세요.',
+  );
+}
+
+async function json<T>(method: string, path: string, body?: object, key?: string): Promise<T> {
+  return (await send(method, `/api/v1${path}`, body, key)).json();
+}
+
+export const api = {
+  me: () => json<Profile>('GET', '/me'),
+  saveNickname: (nickname: string) => json<Profile>('PUT', '/me', { nickname }),
+  groups: () => json<Group[]>('GET', '/groups'),
+  createGroup: (name: string) => json<Group>('POST', '/groups', { name }),
+  joinGroup: (code: string) => json<Group>('POST', '/groups/join', { code }),
+  group: (id: string) => json<Group>('GET', `/groups/${id}`),
+  removeMember: async (id: string, userId: string) => {
+    await send('DELETE', `/api/v1/groups/${id}/members/${userId}`);
+  },
+  currentRound: (id: string) => json<Round | null>('GET', `/groups/${id}/rounds/current`),
+  history: (id: string) => json<PastRound[]>('GET', `/groups/${id}/rounds`),
+  nudge: (id: string) => json<{ next_available_at: string }>('POST', `/groups/${id}/nudge`),
+  widget: (id: string) => json<WidgetResponse>('GET', `/groups/${id}/widget`),
+  result: (roundId: string) => json<Result>('GET', `/rounds/${roundId}/result`),
+  turnInput: (turnId: string) => json<TurnInput>('GET', `/turns/${turnId}/input`),
+  // 차례마다 한 번만 낼 수 있으므로 차례 ID를 중복 방지 키로 쓴다. 다시 보내도 한 번만 반영된다.
+  submitText: (turnId: string, text: string) =>
+    json<Submitted>('POST', `/turns/${turnId}/text`, { text }, turnId),
+  submitDrawing: (turnId: string, png: Uint8Array) => {
+    const file = new File(Paths.cache, `turn-${turnId}.png`);
+    file.create({ overwrite: true });
+    file.write(png);
+    const form = new FormData();
+    form.append('file', file as unknown as Blob);
+    return json<Submitted>('POST', `/turns/${turnId}/drawing`, form, turnId);
+  },
+  image: async (path: string) => (await send('GET', path)).bytes(),
+};
