@@ -1,4 +1,5 @@
 // 새 게임이 쓰는 LLM 호출. 모델의 답은 부르는 쪽에서 다시 검사한다.
+import { Buffer } from "node:buffer";
 import OpenAI from "openai";
 import type { Mode } from "./domain/games.ts";
 import type { GamePrompt } from "./services/gamePrompts.ts";
@@ -56,7 +57,7 @@ comment는 한국어 한두 문장, 80자 이내의 친근한 반말이다.`;
 
 const picture = (png: Uint8Array): OpenAI.Responses.ResponseInputImage => ({
   type: "input_image",
-  image_url: `data:image/png;base64,${png.toBase64()}`,
+  image_url: `data:image/png;base64,${Buffer.from(png).toString("base64")}`,
   detail: "auto",
 });
 
