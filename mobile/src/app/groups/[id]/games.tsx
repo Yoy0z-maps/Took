@@ -52,7 +52,7 @@ export default function GroupGames() {
       {MODES.map((mode) => (
         <Card key={mode}>
           <Check on={games.enabled.includes(mode)} disabled={!owner || busy} label={GAMES[mode].name} onPress={() => toggle(mode)} />
-          <Note>{`${GAMES[mode].how} ${games.min_players[mode]}명부터 할 수 있어요.`}</Note>
+          <Note>{`${GAMES[mode].how} ${games.min_players[mode]}\u2060명부터 할 수 있어요.`}</Note>
         </Card>
       ))}
       <Card>
