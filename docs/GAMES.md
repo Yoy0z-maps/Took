@@ -71,6 +71,22 @@
 
 투표할 때 그림을 신고할 수 있고 `game_feedback`에 `REPORT`로 남는다. 자동으로 숨기지는 않으며 운영자가 Supabase에서 확인한다.
 
+## 계정 삭제
+
+프로필 맨 아래 "계정 삭제"에서 지운다. 앱이 없는 사람은 `web/delete/`의 안내대로 이메일로 요청한다.
+
+- 바로 지우는 것: 로그인 계정, 닉네임, 프로필 사진, 댓글, 푸시 토큰, 동의 기록, 신고와 만족도, 받은 알림, 끝난 게임의 그림과 글. 그룹에서는 모두 나가며, 방장이면 다음 사람이 방장이 된다.
+- 친구들이 아직 하고 있는 게임에 낸 그림은 그 게임이 끝난 뒤 10분 안에 지운다. 2주가 지나도 끝나지 않는 릴레이는 닫고 같은 제시어로 다음 날 다시 시작한다.
+- 남는 것: 친구들의 그림과 기록, 투표와 참가 기록. 떠난 사람은 "탈퇴한 친구"로, 지운 그림 자리는 "지운 그림이에요"로 보인다. 4초 챌린지의 완성작에서는 그 사람의 획만 빠진다.
+- 툭AI가 아직 보지 않은 판이면 툭AI를 부르지 않는다.
+- Apple로 로그인한 사람은 지우기 직전에 Apple에서 한 번 더 확인하고, 서버가 Apple 연결을 끊는다. 아래 열쇠가 없으면 계정은 지우고, 연결은 설정 앱에서 직접 끊도록 안내한다.
+
+Apple 열쇠는 Apple Developer의 Keys에서 "Sign in with Apple"을 켜고 `com.yoy0zmaps.took`을 골라 만든다. 받은 `AuthKey_<키 ID>.p8`을 `.env`와 같은 폴더에 두고, `.env`에 `APPLE_TEAM_ID`와 `APPLE_KEY_ID`를 적은 뒤 `supabase/deploy.sh`를 실행한다.
+
+## 출시 전에 확인할 것
+
+- 약관, 개인정보처리방침, 계정 삭제 안내(`web/`)는 아직 전문가의 확인을 받지 않았다. 지우는 범위나 기간을 바꾸면 세 문서도 함께 고친다.
+
 ## 코드 위치
 
 | 무엇 | 어디 |
@@ -80,6 +96,7 @@
 | 진행, 화면용 정보, 제시어, 툭AI, 검수 | `supabase/functions/api/services/`의 `games.ts`, `gameViews.ts`, `gamePrompts.ts`, `aiJobs.ts`, `gameReview.ts` |
 | 앱 화면 | `mobile/src/app/games/`, `mobile/src/app/groups/[id]/games.tsx` |
 | 공유 카드 | `mobile/src/share/` |
-| 약관, 개인정보처리방침, 검수 페이지 | `web/` (GitHub Pages) |
+| 계정 삭제 | `supabase/functions/api/services/accounts.ts`, `supabase/functions/api/apple.ts`, `mobile/src/app/profile/delete.tsx` |
+| 약관, 개인정보처리방침, 계정 삭제 안내, 검수 페이지 | `web/` (GitHub Pages) |
 
 지표는 SQL Editor에서 `select * from game_metrics;`로 본다.

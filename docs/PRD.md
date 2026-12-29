@@ -598,7 +598,7 @@ sequenceDiagram
 | GET | /drawings/{turn_id} | 권한 확인 후 그림 |
 | GET | /drawings/{turn_id}/blurred | 진행 중인 라운드의 최신 그림을 흐리게 |
 
-남은 API: 계정 삭제, 신고, 차단/해제.
+계정 삭제는 `POST /me/delete`이고 규칙은 [GAMES.md](GAMES.md)에 있다. 남은 API: 신고, 차단/해제.
 
 ### 9.2 위젯 응답 예시
 
