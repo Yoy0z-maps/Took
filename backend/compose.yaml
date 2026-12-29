@@ -1,0 +1,13 @@
+name: took
+services:
+  db:
+    image: postgres:16
+    container_name: took-db
+    environment:
+      POSTGRES_USER: took
+      POSTGRES_PASSWORD: took
+      POSTGRES_DB: took
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["took-db:/var/lib/postgresql/data"]
+volumes:
+  took-db:
