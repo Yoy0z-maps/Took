@@ -52,9 +52,7 @@ export const en: Texts = {
   home: {
     hello: (name) => `Hi, ${name}!`,
     changePhoto: 'Change profile photo',
-    day: (day, now) => `Day ${day} · ${now}`,
-    waitingNext: 'Waiting for the next prompt',
-    toDo: (n) => `${s(n, 'game')} ready to play!`,
+    relay: 'Drawing Relay',
     empty: "You're not in a group yet. Start one, or join with a friend's code.",
     add: '+ Add a group',
     codeFromFriend: 'Got a code from a friend?',

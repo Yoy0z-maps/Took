@@ -50,9 +50,7 @@ export const ja: Texts = {
   home: {
     hello: (name) => `${name}さん、やっほー！`,
     changePhoto: 'アイコンを変える',
-    day: (day, now) => `${day}日目・${now}`,
-    waitingNext: '次のお題を待っています',
-    toDo: (n) => `今できるゲームが${n}つ！`,
+    relay: 'お絵かきリレー',
     empty: 'まだグループがありません。新しく作るか、友だちのコードで入ってください。',
     add: '＋ グループを追加',
     codeFromFriend: '友だちからもらったコード',

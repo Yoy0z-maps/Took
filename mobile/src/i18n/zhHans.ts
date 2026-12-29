@@ -50,9 +50,7 @@ export const zhHans: Texts = {
   home: {
     hello: (name) => `嗨，${name}！`,
     changePhoto: '更换头像',
-    day: (day, now) => `第${day}天 · ${now}`,
-    waitingNext: '等待下一个题目',
-    toDo: (n) => `现在有${n}个游戏可以玩！`,
+    relay: '画画接力',
     empty: '你还没有小组。新建一个，或者用朋友的邀请码加入吧。',
     add: '+ 添加小组',
     codeFromFriend: '朋友给你的邀请码',

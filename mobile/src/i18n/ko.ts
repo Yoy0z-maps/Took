@@ -49,9 +49,7 @@ export const ko = {
   home: {
     hello: (name: string) => `${name}님, 안녕!`,
     changePhoto: '프로필 사진 바꾸기',
-    day: (day: number, now: string) => `${day}일째 · ${now}`,
-    waitingNext: '다음 주제를 기다려요',
-    toDo: (n: number) => `지금 할 수 있는 게임 ${n}개!`,
+    relay: '그림 릴레이',
     empty: '아직 그룹이 없어요. 새로 만들거나 친구의 코드로 들어가세요.',
     add: '+ 그룹 추가하기',
     codeFromFriend: '친구에게 받은 코드',

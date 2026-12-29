@@ -51,9 +51,7 @@ export const zhHant: Texts = {
   home: {
     hello: (name) => `嗨，${name}！`,
     changePhoto: '更換大頭貼',
-    day: (day, now) => `第${day}天 · ${now}`,
-    waitingNext: '等待下一個題目',
-    toDo: (n) => `現在有${n}個遊戲可以玩！`,
+    relay: '畫畫接力',
     empty: '你還沒有群組。建立一個，或是用朋友的邀請碼加入吧。',
     add: '+ 新增群組',
     codeFromFriend: '朋友給你的邀請碼',

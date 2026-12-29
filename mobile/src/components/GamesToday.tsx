@@ -26,23 +26,34 @@ export function GamesToday({ groupId, games }: { groupId: string; games: TodayGa
   );
 }
 
-function GameRow({ game, minPlayers, opensAt }: { game: TodayGame; minPlayers: number; opensAt: string }) {
+export function GameRow({ game, minPlayers, opensAt }: { game: TodayGame; minPlayers: number; opensAt: string }) {
   const { session } = game;
-  const todo = Boolean(session?.todo);
+  return (
+    <TodayRow
+      name={t.modes[game.mode].name}
+      status={gameStatus(game, minPlayers, opensAt)}
+      todo={Boolean(session?.todo)}
+      onPress={session ? () => router.push({ pathname: '/games/[id]', params: { id: session.session_id } }) : undefined}
+    />
+  );
+}
+
+/** 오늘 할 것 한 줄. 지금 할 수 있으면 노랗게, 아직 열리지 않았으면 흐리게 보인다. */
+export function TodayRow({ name, status, todo = false, onPress }: { name: string; status: string; todo?: boolean; onPress?: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !session }}
-      disabled={!session}
-      onPress={() => session && router.push({ pathname: '/games/[id]', params: { id: session.session_id } })}
-      style={({ pressed }) => [pressed && { opacity: 0.7 }, !session && { opacity: 0.6 }]}
+      accessibilityState={{ disabled: !onPress }}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [pressed && { opacity: 0.7 }, !onPress && { opacity: 0.6 }]}
     >
       <SketchBox fill={todo ? CRAYON.yellow : 'white'} lineWidth={1.4} radius={14} style={styles.row}>
         <View style={styles.words}>
-          <Text style={styles.name}>{t.modes[game.mode].name}</Text>
-          <Text style={[styles.status, todo && { color: INK }]}>{gameStatus(game, minPlayers, opensAt)}</Text>
+          <Text style={styles.name}>{name}</Text>
+          <Text style={[styles.status, todo && { color: INK }]}>{status}</Text>
         </View>
-        {session ? <Text style={styles.go}>{todo ? t.today.go : t.today.see}</Text> : null}
+        {onPress ? <Text style={styles.go}>{todo ? t.today.go : t.today.see}</Text> : null}
       </SketchBox>
     </Pressable>
   );
