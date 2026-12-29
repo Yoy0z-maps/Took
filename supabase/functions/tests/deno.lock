@@ -8,6 +8,7 @@
     "npm:hono@4": "4.13.28",
     "npm:jose@6": "6.3.1",
     "npm:openai@*": "7.82.1",
+    "npm:postgres@*": "3.4.12",
     "npm:postgres@3": "3.4.12"
   },
   "jsr": {

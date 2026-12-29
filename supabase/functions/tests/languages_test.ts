@@ -269,6 +269,7 @@ scenario("탈퇴한 친구와 지운 그림도 보는 사람의 언어로 보인
   const order = await w.order(group, users[0]);
   for (const u of order) await w.play(group, u);
   await w.call(order[0], "POST", "/me/delete", { json: {} });
+  eq((await sql`select language from profiles where id = ${order[0]}`)[0].language, "ko");
   const [round] = await w.call(order[1], "GET", `/groups/${group}/rounds`);
   const read = async () =>
     (await w.call(order[1], "GET", `/rounds/${round.round_id}/result`)).steps[0];
