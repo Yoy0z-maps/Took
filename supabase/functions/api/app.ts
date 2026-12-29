@@ -4,9 +4,11 @@ import { authenticate, type VerifyToken } from "./auth.ts";
 import type { Sql } from "./db.ts";
 import { MAX_BYTES, processDrawing } from "./domain/drawing.ts";
 import { DomainError, invalid, notFound } from "./errors.ts";
+import type { PushService } from "./expoPush.ts";
 import { requireMember } from "./services/access.ts";
 import * as groups from "./services/groups.ts";
 import { type AskLlm, generateWeek } from "./services/prompts.ts";
+import * as pushes from "./services/pushes.ts";
 import { openRoundIfDue } from "./services/rounds.ts";
 import * as turns from "./services/turns.ts";
 import * as viewing from "./services/viewing.ts";
@@ -17,6 +19,7 @@ export interface Deps {
   store: DrawingStore;
   verifyToken: VerifyToken;
   askLlm: AskLlm;
+  push: PushService;
   cronSecret: string;
   now: () => Date;
   random: () => number;
@@ -66,6 +69,17 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     const nickname = groups.cleanName((await body(c)).nickname, 20, "닉네임");
     await groups.saveProfile(sql, c.get("userId"), nickname);
     return c.json({ user_id: c.get("userId"), nickname });
+  });
+
+  // 이 기기의 푸시 토큰. 앱을 켤 때마다 등록하고 로그아웃할 때 지운다.
+  v1.put("/me/device", async (c) => {
+    const token = pushes.deviceToken((await body(c)).token);
+    await sql.begin((tx) => pushes.saveDevice(tx, c.get("userId"), token, now()));
+    return c.body(null, 204);
+  });
+  v1.delete("/me/device", async (c) => {
+    await pushes.removeDevice(sql, c.get("userId"), pushes.deviceToken((await body(c)).token));
+    return c.body(null, 204);
   });
 
   v1.get("/groups", async (c) => c.json(await viewing.myGroups(sql, c.get("userId"))));
@@ -169,6 +183,11 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
       }
     }
     return c.json({ opened });
+  });
+  internal.post("/send-pushes", async (c) => {
+    const count = await pushes.sendPushes(sql, deps.push, now());
+    await pushes.checkReceipts(sql, deps.push, now());
+    return c.json(count);
   });
   internal.post("/generate-prompts", async (c) => {
     const week = await generateWeek(sql, deps.askLlm);

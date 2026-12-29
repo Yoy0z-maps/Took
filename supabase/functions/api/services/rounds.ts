@@ -18,16 +18,17 @@ export async function getSubmission(db: Db, turnId: string): Promise<Submission 
   return row ?? null;
 }
 
-/** 보낼 푸시를 게임 진행과 같은 트랜잭션에 쌓는다. 본문에 제시어나 답을 넣지 않는다. */
+/** 보낼 푸시를 게임 진행과 같은 트랜잭션에 쌓는다. 본문에 제시어나 답을 넣지 않는다.
+ * turn_id가 있으면 보내기 직전에 아직 그 차례인지 확인한다. */
 export async function notify(
   db: Db,
   push: { key: string; kind: string; to: string; body: string; data: Record<string, string> },
   now: Date,
 ) {
   await db`
-    insert into notification_outbox (event_key, kind, recipient_id, payload, created_at)
+    insert into notification_outbox (event_key, kind, recipient_id, payload, created_at, next_attempt_at)
     values (${push.key}, ${push.kind}, ${push.to},
-      ${db.json({ body: push.body, ...push.data })}, ${now})`;
+      ${db.json({ body: push.body, ...push.data })}, ${now}, ${now})`;
 }
 
 /** 다른 라운드에서 이 제시어를 직접 봤거나 결과가 공개된 사람. */
@@ -87,7 +88,7 @@ export async function activateNext(db: Db, round: Round, now: Date) {
     kind: "YOUR_TURN",
     to: turn.user_id,
     body: "지금 네 차례야! 친구에게 재미를 툭!",
-    data: { group_id: round.group_id },
+    data: { group_id: round.group_id, turn_id: turn.id },
   }, now);
 }
 

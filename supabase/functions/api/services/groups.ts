@@ -19,7 +19,7 @@ export async function saveProfile(db: Db, userId: string, nickname: string) {
     on conflict (id) do update set nickname = excluded.nickname`;
 }
 
-async function requireProfile(db: Db, userId: string) {
+export async function requireProfile(db: Db, userId: string) {
   const [profile] = await db`select 1 from profiles where id = ${userId}`;
   if (!profile) throw conflict("PROFILE_REQUIRED", "먼저 닉네임을 정해 주세요.");
 }

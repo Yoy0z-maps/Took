@@ -3,6 +3,7 @@ import { assertEquals } from "@std/assert";
 import { encode } from "fast-png";
 import { createApp } from "../api/app.ts";
 import { connect, type Sql } from "../api/db.ts";
+import type { PushMessage, PushOutcome } from "../api/expoPush.ts";
 import type { Candidate } from "../api/services/prompts.ts";
 
 const ADMIN = Deno.env.get("TEST_DB_ADMIN") ??
@@ -24,8 +25,10 @@ export async function prepareDatabase(): Promise<Sql> {
     create schema auth; create table auth.users (id uuid primary key);
     create schema storage; create table storage.buckets
       (id text, name text, public bool, file_size_limit bigint, allowed_mime_types text[]);`);
-  const schema = new URL("../../migrations/20261229000000_schema.sql", import.meta.url);
-  await sql.unsafe(await Deno.readTextFile(schema));
+  for (const name of ["20261229000000_schema", "20261229000300_push"]) {
+    const file = new URL(`../../migrations/${name}.sql`, import.meta.url);
+    await sql.unsafe(await Deno.readTextFile(file));
+  }
   return sql;
 }
 
@@ -56,6 +59,11 @@ export class World {
   names = new Map<string, string>();
   files = new Map<string, Uint8Array>();
   candidates: Candidate[] = [];
+  /** Expo가 접수한 푸시와, 기기 토큰별로 정한 티켓·영수증 결과. */
+  sent: PushMessage[] = [];
+  pushDown = false;
+  tickets = new Map<string, string>();
+  receipts = new Map<string, string>();
   app;
 
   constructor(readonly sql: Sql) {
@@ -68,6 +76,21 @@ export class World {
       verifyToken: (token) =>
         token.length === 36 ? Promise.resolve(token) : Promise.reject(new Error("bad token")),
       askLlm: () => Promise.resolve(this.candidates),
+      push: {
+        send: (messages) => {
+          if (this.pushDown) return Promise.reject(new Error("push down"));
+          return Promise.resolve(messages.map((m): PushOutcome => {
+            const error = this.tickets.get(m.to);
+            if (error) return { error };
+            this.sent.push(m);
+            return { id: `${m.to}#${this.sent.length}` };
+          }));
+        },
+        receipts: (ids) =>
+          Promise.resolve(
+            new Map(ids.map((id) => [id, { id, error: this.receipts.get(id.split("#")[0]) }])),
+          ),
+      },
       cronSecret: CRON,
       now: () => this.now,
       random: Math.random,
@@ -76,7 +99,7 @@ export class World {
 
   static async create(sql: Sql): Promise<World> {
     await sql`truncate profiles, groups, group_members, prompts, rounds, turns, submissions,
-      nudges, notification_outbox restart identity cascade`;
+      nudges, notification_outbox, device_tokens, push_tickets restart identity cascade`;
     await sql`truncate auth.users cascade`;
     for (const [i, text] of PROMPTS.entries()) {
       await sql`insert into prompts (seq, text, difficulty, status)
@@ -139,6 +162,19 @@ export class World {
   async tick(hours = 0): Promise<number> {
     this.now = new Date(this.now.getTime() + hours * 3_600_000);
     return (await (await this.internal("/open-rounds")).json()).opened;
+  }
+
+  /** 시간을 보내고 푸시 발송 작업을 한 번 돌린다. */
+  async deliver(minutes = 0): Promise<Json> {
+    this.now = new Date(this.now.getTime() + minutes * 60_000);
+    return await (await this.internal("/send-pushes")).json();
+  }
+
+  /** 이 사람의 새 기기를 등록하고 토큰을 돌려준다. */
+  async device(user: string): Promise<string> {
+    const token = `ExponentPushToken[${crypto.randomUUID()}]`;
+    await this.call(user, "PUT", "/me/device", { expect: 204, json: { token } });
+    return token;
   }
 
   current = (group: string, user: string) =>
