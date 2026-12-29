@@ -4,6 +4,7 @@
 
 - 기획과 규칙: [docs/PRD.md](docs/PRD.md)
 - 새 게임 3종, 툭AI, 공유 카드: [docs/GAMES.md](docs/GAMES.md)
+- 다섯 언어와 지역 시간: [docs/I18N.md](docs/I18N.md)
 - 서버: `supabase/` (DB 스키마, API 함수, 예약 작업)
 - 앱: `mobile/` (Expo). 로그인, 그룹, 그리기와 맞히기, 결과, 홈 위젯
 - 웹: `web/` (이용약관, 개인정보처리방침, 제시어 검수). GitHub Pages로 연다
@@ -68,13 +69,9 @@ supabase login
 
 ## 매주 제시어 운영
 
-릴레이의 제시어다. 새 게임의 제시어는 디스코드 알림의 링크에서 검수한다([docs/GAMES.md](docs/GAMES.md)).
+릴레이의 제시어도 새 게임처럼 디스코드 알림의 링크에서 다섯 언어를 한 번에 검수한다([docs/I18N.md](docs/I18N.md)). 승인하면 바로 순번이 붙는다.
 
-매주 월요일 10:00에 OpenAI로 7개가 자동 생성된다(OpenAI 요금 발생). 검수는 Supabase 화면에서 한다.
-
-1. Table Editor의 `prompts`에서 `PENDING`인 행의 `status`를 `APPROVED` 또는 `REJECTED`로 바꾼다.
-2. SQL Editor에서 `select * from publish_prompts();`를 실행하면 순번이 붙고 배포된다.
-3. `select * from prompt_stock;`으로 며칠 치가 남았는지 본다.
+매주 월요일 10:00에 OpenAI로 7개가 자동 생성되고, 언어별 표현이 준비되면 검수 알림이 온다(OpenAI 요금 발생). 며칠 치가 남았는지는 SQL Editor에서 `select * from prompt_stock;`으로 본다.
 
 출시일이 정해지면 `update app_settings set first_prompt_date = '출시일';`로 1번 제시어의 날짜를 바꾼다.
 
