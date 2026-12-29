@@ -1,5 +1,5 @@
-import { useMemo, useState, type PropsWithChildren } from 'react';
-import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren } from 'react';
+import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { DOT, INK, PAPER } from '@/theme';
 
@@ -62,10 +62,20 @@ interface BoxProps extends PropsWithChildren {
   style?: StyleProp<ViewStyle>;
 }
 
+/** 첫 화면을 그리기 전에 크기를 재서, 종이 없이 글자만 먼저 보이는 순간을 없앤다. */
+function useSize() {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const update = (width: number, height: number) =>
+    setSize((old) => (old.width === width && old.height === height ? old : { width, height }));
+  useLayoutEffect(() => ref.current?.measure((_x, _y, width, height) => update(width, height)), []);
+  const onLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => update(layout.width, layout.height);
+  return { ...size, view: { ref, onLayout } };
+}
+
 /** 연필로 테두리를 그린 상자. */
 export function SketchBox({ children, fill = 'white', line = INK, lineWidth = 1.8, radius = 18, style }: BoxProps) {
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  const { width, height } = size;
+  const { width, height, view } = useSize();
   const paths = useMemo(
     () =>
       width && height
@@ -74,12 +84,7 @@ export function SketchBox({ children, fill = 'white', line = INK, lineWidth = 1.
     [width, height, radius],
   );
   return (
-    <View
-      style={style}
-      onLayout={({ nativeEvent: { layout } }) => {
-        if (layout.width !== width || layout.height !== height) setSize({ width: layout.width, height: layout.height });
-      }}
-    >
+    <View {...view} style={style}>
       {paths ? (
         <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
           <Path d={paths[0]} fill={fill} />
@@ -135,13 +140,10 @@ export function Spiral({ width, scale = 1 }: { width: number; scale?: number }) 
 
 /** 스프링이 달린 스케치북 한 장. 그림을 그리거나 보여 주는 곳은 모두 이것을 쓴다. */
 export function SketchPage({ children, scale = 1, style }: PropsWithChildren<{ scale?: number; style?: StyleProp<ViewStyle> }>) {
-  const [width, setWidth] = useState(0);
+  const { width, view } = useSize();
   return (
     <SketchBox radius={12 * scale} lineWidth={scale < 1 ? 1.4 : 1.8} style={{ padding: 6 * scale, paddingTop: 2 }}>
-      <View
-        style={{ height: SPIRAL_HEIGHT * scale }}
-        onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
-      >
+      <View {...view} style={{ height: SPIRAL_HEIGHT * scale }}>
         {width ? <Spiral width={width} scale={scale} /> : null}
       </View>
       <View style={style}>{children}</View>
