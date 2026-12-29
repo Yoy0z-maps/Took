@@ -37,6 +37,8 @@ npx expo run:ios      # 또는 npx expo run:android
 
 로컬 서버(`supabase status`의 주소와 키)를 쓰는 개발 빌드에는 이름만으로 들어가는 테스트 로그인이 보인다. Android 에뮬레이터는 `adb reverse tcp:56321 tcp:56321`을 한 번 실행해야 로컬 서버에 닿는다. 구글·카카오·애플 로그인은 Supabase와 각 회사 콘솔 설정이 끝나야 동작한다.
 
+초대 링크는 `https://www.yoy0z-maps.com/apps/took/invite/<코드>?lang=<언어>`다. 미리보기 카드와 페이지는 블로그 저장소의 `src/app/apps/took/invite`에 있다. 앱이 있는 iPhone은 링크를 누르면 앱이 바로 열리고(블로그의 `public/.well-known/apple-app-site-association`과 `app.json`의 `associatedDomains`), 카카오톡처럼 앱 안의 브라우저로 열리면 페이지의 버튼이 `took://join?code=<코드>`로 연다. Android는 아직 버튼으로만 열린다.
+
 푸시는 Expo 프로젝트 `@yoy0z-maps/took`(ID는 `app.json`)을 거쳐 보낸다. 실제로 받으려면 푸시 키를 한 번 올려야 한다.
 
 1. `mobile`에서 `npx eas-cli credentials -p ios`를 실행하고 Apple 계정으로 로그인한다.

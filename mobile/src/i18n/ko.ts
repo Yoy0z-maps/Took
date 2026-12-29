@@ -15,6 +15,7 @@ export const ko = {
     deletedDrawing: '지운 그림이에요.',
   },
   titles: {
+    join: '그룹 참여하기',
     nickname: '닉네임',
     terms: '약관 동의',
     profile: '프로필',
@@ -95,10 +96,15 @@ export const ko = {
     askPush: '내 차례가 되거나 친구가 툭! 찌르면 알려 드릴까요?',
     allowPush: '알림 받기',
   },
+  invited: {
+    title: '툭!에 초대받았어요!',
+  },
   settings: {
     code: '초대 코드',
-    send: '코드 보내기',
-    message: (group: string, code: string) => `툭!에서 같이 그리자. "${group}" 그룹 코드: ${code}`,
+    send: '초대 보내기',
+    copy: '코드 복사하기',
+    copied: '복사했어요!',
+    message: (group: string, code: string, url: string) => `툭!에서 같이 그리자! "${group}" 그룹으로 초대할게.\n초대 코드: ${code}\n${url}`,
     rotate: '새 코드로 바꾸기',
     askRotate: '새 코드로 바꿀까요?',
     rotateMeans: '지금 코드로는 더 이상 들어올 수 없어요.',

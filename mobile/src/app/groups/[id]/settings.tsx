@@ -1,10 +1,12 @@
+import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Share } from 'react-native';
 import { PersonRow } from '@/components/Avatars';
 import { Button, Card, Loading, Note, Problem, Screen, TextButton, Title, useAction } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, type Profile } from '@/lib/api';
+import { inviteUrl } from '@/lib/invite';
 import { useSession } from '@/lib/session';
 import { useLoad } from '@/lib/useLoad';
 
@@ -42,8 +44,9 @@ export default function GroupSettings() {
         <Title>{group.join_code}</Title>
         <Button
           label={t.settings.send}
-          onPress={() => Share.share({ message: t.settings.message(group.name, group.join_code) })}
+          onPress={() => Share.share({ message: t.settings.message(group.name, group.join_code, inviteUrl(group.join_code)) })}
         />
+        <CopyCode code={group.join_code} />
         {owner ? (
           <TextButton
             label={t.settings.rotate}
@@ -78,5 +81,22 @@ export default function GroupSettings() {
         }
       />
     </Screen>
+  );
+}
+
+/** 복사했다는 표시는 잠깐만 보여 준다. */
+function CopyCode({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return (
+    <Button
+      label={copied ? t.settings.copied : t.settings.copy}
+      kind="plain"
+      onPress={async () => setCopied(await Clipboard.setStringAsync(code))}
+    />
   );
 }

@@ -18,6 +18,7 @@ export const en: Texts = {
     deletedDrawing: 'This drawing was deleted.',
   },
   titles: {
+    join: 'Join a group',
     nickname: 'Nickname',
     terms: 'Terms',
     profile: 'Profile',
@@ -98,10 +99,15 @@ export const en: Texts = {
     askPush: "Want a heads-up when it's your turn or a friend pokes you?",
     allowPush: 'Turn on notifications',
   },
+  invited: {
+    title: "You're invited to Took!",
+  },
   settings: {
     code: 'Invite code',
-    send: 'Send the code',
-    message: (group, code) => `Come draw with me on Took! Join "${group}" with this code: ${code}`,
+    send: 'Send an invite',
+    copy: 'Copy code',
+    copied: 'Copied!',
+    message: (group, code, url) => `Come draw with me on Took! You're invited to "${group}".\nInvite code: ${code}\n${url}`,
     rotate: 'Get a new code',
     askRotate: 'Get a new code?',
     rotateMeans: 'The current code will stop working.',

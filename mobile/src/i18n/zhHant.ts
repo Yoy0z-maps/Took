@@ -17,6 +17,7 @@ export const zhHant: Texts = {
     deletedDrawing: '這幅畫已刪除。',
   },
   titles: {
+    join: '加入群組',
     nickname: '暱稱',
     terms: '同意條款',
     profile: '個人檔案',
@@ -97,10 +98,15 @@ export const zhHant: Texts = {
     askPush: '輪到你，或是有朋友戳你的時候，要通知你嗎？',
     allowPush: '接收通知',
   },
+  invited: {
+    title: '你收到了 Took! 的邀請！',
+  },
   settings: {
     code: '邀請碼',
-    send: '傳送邀請碼',
-    message: (group, code) => `來 Took! 一起畫畫吧！「${group}」群組的邀請碼：${code}`,
+    send: '傳送邀請',
+    copy: '複製邀請碼',
+    copied: '已複製！',
+    message: (group, code, url) => `來 Took! 一起畫畫吧！邀請你加入「${group}」群組。\n邀請碼：${code}\n${url}`,
     rotate: '更換邀請碼',
     askRotate: '要更換邀請碼嗎？',
     rotateMeans: '現在的邀請碼就不能再用了。',

@@ -16,6 +16,7 @@ export const zhHans: Texts = {
     deletedDrawing: '这幅画已删除。',
   },
   titles: {
+    join: '加入小组',
     nickname: '昵称',
     terms: '同意条款',
     profile: '个人资料',
@@ -96,10 +97,15 @@ export const zhHans: Texts = {
     askPush: '轮到你，或者有朋友戳你的时候，要通知你吗？',
     allowPush: '接收通知',
   },
+  invited: {
+    title: '你收到了 Took! 的邀请！',
+  },
   settings: {
     code: '邀请码',
-    send: '发送邀请码',
-    message: (group, code) => `来 Took! 一起画画吧！“${group}”小组的邀请码：${code}`,
+    send: '发送邀请',
+    copy: '复制邀请码',
+    copied: '已复制！',
+    message: (group, code, url) => `来 Took! 一起画画吧！邀请你加入“${group}”小组。\n邀请码：${code}\n${url}`,
     rotate: '更换邀请码',
     askRotate: '要更换邀请码吗？',
     rotateMeans: '现在的邀请码将不能再使用。',

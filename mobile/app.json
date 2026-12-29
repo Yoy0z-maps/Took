@@ -11,6 +11,9 @@
       "bundleIdentifier": "com.yoy0zmaps.took",
       "supportsTablet": false,
       "usesAppleSignIn": true,
+      "associatedDomains": [
+        "applinks:www.yoy0z-maps.com"
+      ],
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true
       }

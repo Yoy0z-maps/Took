@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Loading, Problem, Screen } from '@/components/ui';
 import { t } from '@/i18n';
+import { onInvited } from '@/lib/invite';
 import { SessionProvider, useSession } from '@/lib/session';
 import { refreshWidget } from '@/lib/widgetSync';
 import { APP_NAME, FONTS, HAND, INK, LOGO, PAPER } from '@/theme';
@@ -25,10 +26,12 @@ function Navigation() {
       const groupId = url.match(/^took:\/\/groups\/([0-9a-f-]+)/)?.[1];
       if (groupId) router.navigate({ pathname: '/groups/[id]', params: { id: groupId } });
     });
+    const stopInviting = onInvited((code) => router.navigate({ pathname: '/join', params: { code } }));
     const subscription = AppState.addEventListener('change', (s) => s === 'active' && refreshWidget());
     return () => {
       stopReceiving();
       stopOpening();
+      stopInviting();
       subscription.remove();
     };
   }, [ready]);
@@ -65,6 +68,7 @@ function Navigation() {
       </Stack.Protected>
       <Stack.Protected guard={ready}>
         <Stack.Screen name="index" options={{ title: APP_NAME, headerTitleStyle: { fontFamily: LOGO, fontSize: 22 } }} />
+        <Stack.Screen name="join" options={{ title: t.titles.join }} />
         <Stack.Screen name="profile/index" options={{ title: t.titles.profile }} />
         <Stack.Screen name="profile/draw" options={{ title: t.titles.drawProfile }} />
         <Stack.Screen name="profile/delete" options={{ title: t.titles.deleteAccount }} />

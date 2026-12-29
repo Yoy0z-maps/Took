@@ -16,6 +16,7 @@ export const ja: Texts = {
     deletedDrawing: '削除された絵です。',
   },
   titles: {
+    join: 'グループに参加',
     nickname: 'ニックネーム',
     terms: '規約への同意',
     profile: 'プロフィール',
@@ -96,10 +97,15 @@ export const ja: Texts = {
     askPush: '自分の番が来たときや、友だちにつんっ！とされたときにお知らせしましょうか？',
     allowPush: '通知を受け取る',
   },
+  invited: {
+    title: 'Took!に招待されました！',
+  },
   settings: {
     code: '招待コード',
-    send: 'コードを送る',
-    message: (group, code) => `Took!で一緒に描こう！「${group}」のグループコード：${code}`,
+    send: '招待を送る',
+    copy: 'コードをコピー',
+    copied: 'コピーしました！',
+    message: (group, code, url) => `Took!で一緒に描こう！「${group}」に招待するね。\n招待コード：${code}\n${url}`,
     rotate: '新しいコードに変える',
     askRotate: '新しいコードに変えますか？',
     rotateMeans: '今のコードでは入れなくなります。',
