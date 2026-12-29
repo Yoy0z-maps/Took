@@ -4,7 +4,7 @@
 
 - 기획과 규칙: [docs/PRD.md](docs/PRD.md)
 - 서버: `supabase/` (DB 스키마, API 함수, 예약 작업)
-- 앱: `mobile/` (Expo). 지금은 그리기, 위젯, 푸시를 확인하는 임시 화면만 있다
+- 앱: `mobile/` (Expo). 로그인, 그룹, 그리기와 맞히기, 결과, 홈 위젯
 - 나중에 FastAPI로 옮기는 방법: [docs/FASTAPI.md](docs/FASTAPI.md)
 - `backend/`: 지금은 쓰지 않는 FastAPI 구현. 확장할 때 출발점으로 쓴다
 
@@ -28,8 +28,11 @@ curl http://127.0.0.1:56321/functions/v1/api/health
 ```bash
 cd mobile
 npm install
+cp .env.example .env.local   # 서버 주소와 공개 키(publishable key)를 넣는다
 npx expo run:ios      # 또는 npx expo run:android
 ```
+
+로컬 서버(`supabase status`의 주소와 키)를 쓰는 개발 빌드에는 이름만으로 들어가는 테스트 로그인이 보인다. Android 에뮬레이터는 `adb reverse tcp:56321 tcp:56321`을 한 번 실행해야 로컬 서버에 닿는다. 구글·카카오·애플 로그인은 Supabase와 각 회사 콘솔 설정이 끝나야 동작한다.
 
 Android 푸시는 Firebase 설정 파일을 넣어야 동작한다.
 
@@ -63,4 +66,4 @@ supabase login
 
 ## 아직 없는 것
 
-로그인·그룹·참여 화면, 위젯과 서버 연결, 푸시 실제 발송(지금은 `notification_outbox`에 쌓이기만 한다), 가입 코드 시도 횟수 제한, 신고·차단·계정 삭제.
+실제 소셜 로그인 확인, 푸시 실제 발송(지금은 `notification_outbox`에 쌓이기만 한다), 가입 코드 시도 횟수 제한, 신고·차단·계정 삭제.
