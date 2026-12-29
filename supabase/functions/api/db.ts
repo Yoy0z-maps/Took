@@ -16,6 +16,7 @@ export interface Group {
   join_code: string;
   next_prompt_seq: number;
   next_open_at: Date | null;
+  created_at: Date;
 }
 export interface Member {
   group_id: string;
@@ -40,10 +41,11 @@ export interface Turn {
   user_id: string;
   position: number;
   role: Role;
-  status: "WAITING" | "ACTIVE" | "SUBMITTED" | "REMOVED";
+  status: "WAITING" | "ACTIVE" | "SUBMITTED" | "SKIPPED" | "REMOVED";
   input_kind: Content | null;
   input_turn_id: string | null;
   activated_at: Date | null;
+  rest_until: Date | null;
 }
 export interface Submission {
   turn_id: string;

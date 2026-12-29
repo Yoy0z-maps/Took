@@ -1,5 +1,6 @@
 // 누가 무엇을 볼 수 있는가. 진행 상황, 위젯, 결과, 그림 권한을 한곳에서 정한다.
 import type { Db, Group, Round, Submission, Turn } from "../db.ts";
+import { dayCount } from "../domain/schedule.ts";
 import { conflict, notFound } from "../errors.ts";
 import { getMember, requireMember } from "./access.ts";
 import { currentRound, getSubmission, turnsOf } from "./rounds.ts";
@@ -27,11 +28,15 @@ async function latestDrawing(db: Db, roundId: string): Promise<Turn | null> {
   return turn ?? null;
 }
 
-export async function groupDetail(db: Db, groupId: string) {
+export async function groupDetail(db: Db, groupId: string, now: Date) {
   const [group] = await db<Group[]>`select * from groups where id = ${groupId}`;
   const members = await db<{ user_id: string; nickname: string }[]>`
     select m.user_id, p.nickname from group_members m join profiles p on p.id = m.user_id
     where m.group_id = ${groupId} and m.left_at is null order by m.joined_at`;
+  const [active] = await db<{ user_id: string; nickname: string }[]>`
+    select t.user_id, p.nickname from turns t join rounds r on r.id = t.round_id
+    join profiles p on p.id = t.user_id
+    where r.group_id = ${groupId} and r.status = 'IN_PROGRESS' and t.status = 'ACTIVE'`;
   return {
     id: group.id,
     name: group.name,
@@ -39,19 +44,25 @@ export async function groupDetail(db: Db, groupId: string) {
     join_code: group.join_code,
     current_prompt_seq: group.next_prompt_seq,
     next_open_at: group.next_open_at,
+    day: dayCount(group.created_at, now),
+    active: active ?? null,
     members: [...members],
   };
 }
 
-export async function myGroups(db: Db, userId: string) {
+export async function myGroups(db: Db, userId: string, now: Date) {
   const rows = await db<{ group_id: string }[]>`
     select group_id from group_members where user_id = ${userId} and left_at is null
     order by joined_at`;
-  return Promise.all(rows.map((r) => groupDetail(db, r.group_id)));
+  return Promise.all(rows.map((r) => groupDetail(db, r.group_id, now)));
 }
 
-/** 제시어, 입력물, 다른 사람의 역할은 담지 않는다. */
-export async function currentRoundView(db: Db, userId: string, groupId: string) {
+const isResting = (t: Turn, now: Date) =>
+  Boolean(t.rest_until && t.rest_until > now) &&
+  (t.status === "WAITING" || t.status === "ACTIVE");
+
+/** 입력물과 다른 사람의 역할은 담지 않는다. 제시어는 차례에서 이미 본 사람에게만 준다. */
+export async function currentRoundView(db: Db, userId: string, groupId: string, now: Date) {
   await requireMember(db, groupId, userId);
   const round = await currentRound(db, groupId);
   if (!round) return null;
@@ -62,12 +73,14 @@ export async function currentRoundView(db: Db, userId: string, groupId: string) 
   return {
     round_id: round.id,
     prompt_seq: round.prompt_seq,
+    prompt: mine?.input_kind === "PROMPT" ? round.prompt_text : null,
     opened_at: round.opened_at,
     steps: turns.map((t, i) => ({
       position: i + 1,
       user_id: t.user_id,
       nickname: names.get(t.user_id),
       status: t.status,
+      resting: isResting(t, now),
     })),
     my_turn: mine ? { turn_id: mine.id, role: mine.role, status: mine.status } : null,
     nudge_available_at: active && active !== mine ? await nudgeableAt(db, userId, active) : null,
@@ -150,15 +163,17 @@ const summary = (r: Round) => ({
 
 export async function history(db: Db, userId: string, groupId: string) {
   const member = await requireMember(db, groupId, userId);
-  const rows = await db<Round[]>`
-    select * from rounds r where group_id = ${groupId} and status = 'COMPLETED'
+  const rows = await db<(Round & { comment_count: number })[]>`
+    select r.*, (select count(*)::int from comments c where c.round_id = r.id) as comment_count
+    from rounds r where group_id = ${groupId} and status = 'COMPLETED'
       and (closed_at >= ${member.joined_at} or exists (
         select 1 from turns t where t.round_id = r.id and t.user_id = ${userId}))
     order by prompt_seq desc`;
-  return rows.map(summary);
+  return rows.map((r) => ({ ...summary(r), comment_count: r.comment_count }));
 }
 
-export async function result(db: Db, userId: string, roundId: string) {
+/** 결과를 볼 수 있는 완성된 라운드. */
+export async function requireResult(db: Db, userId: string, roundId: string): Promise<Round> {
   const [round] = await db<Round[]>`select * from rounds where id = ${roundId}`;
   if (!round) throw notFound();
   await requireMember(db, round.group_id, userId);
@@ -166,6 +181,11 @@ export async function result(db: Db, userId: string, roundId: string) {
     throw conflict("ROUND_NOT_FINISHED", "아직 릴레이가 끝나지 않았어요.");
   }
   if (!(await canSeeResult(db, round, userId))) throw notFound();
+  return round;
+}
+
+export async function result(db: Db, userId: string, roundId: string) {
+  const round = await requireResult(db, userId, roundId);
   const steps = await db<(Submission & { nickname: string; role: Turn["role"] })[]>`
     select s.*, p.nickname, t.role from turns t
     join submissions s on s.turn_id = t.id join profiles p on p.id = t.user_id

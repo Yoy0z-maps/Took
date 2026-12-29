@@ -12,3 +12,6 @@ export const nextOpening = (at: Date): Date =>
 /** at이 속한 한국 날짜의 공통 제시어 번호. firstDay("YYYY-MM-DD")가 1번이다. */
 export const commonPromptSeq = (at: Date, firstDay: string): number =>
   Math.max(1, koreanDay(at) - Date.parse(`${firstDay}T00:00:00Z`) / DAY + 1);
+
+/** 시작한 날을 1일째로 센 한국 날짜 수. */
+export const dayCount = (from: Date, now: Date): number => koreanDay(now) - koreanDay(from) + 1;

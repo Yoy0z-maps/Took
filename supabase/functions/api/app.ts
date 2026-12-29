@@ -6,10 +6,11 @@ import { MAX_BYTES, processDrawing } from "./domain/drawing.ts";
 import { DomainError, invalid, notFound } from "./errors.ts";
 import type { PushService } from "./expoPush.ts";
 import { requireMember } from "./services/access.ts";
+import * as comments from "./services/comments.ts";
 import * as groups from "./services/groups.ts";
 import { type AskLlm, generateWeek } from "./services/prompts.ts";
 import * as pushes from "./services/pushes.ts";
-import { openRoundIfDue } from "./services/rounds.ts";
+import { openRoundIfDue, sitOut } from "./services/rounds.ts";
 import * as turns from "./services/turns.ts";
 import * as viewing from "./services/viewing.ts";
 import type { DrawingStore } from "./storage.ts";
@@ -82,24 +83,24 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     return c.body(null, 204);
   });
 
-  v1.get("/groups", async (c) => c.json(await viewing.myGroups(sql, c.get("userId"))));
+  v1.get("/groups", async (c) => c.json(await viewing.myGroups(sql, c.get("userId"), now())));
   v1.post("/groups", async (c) => {
     const name = groups.cleanName((await body(c)).name, 30, "그룹 이름");
     const groupId = await sql.begin((tx) => groups.createGroup(tx, c.get("userId"), name, now()));
-    return c.json(await viewing.groupDetail(sql, groupId), 201);
+    return c.json(await viewing.groupDetail(sql, groupId, now()), 201);
   });
   v1.post("/groups/join", async (c) => {
     const { code } = await body(c);
     const groupId = await sql.begin((tx) => groups.joinGroup(tx, c.get("userId"), code, now()));
-    return c.json(await viewing.groupDetail(sql, groupId));
+    return c.json(await viewing.groupDetail(sql, groupId, now()));
   });
   v1.get("/groups/:group", async (c) => {
     await requireMember(sql, id(c, "group"), c.get("userId"));
-    return c.json(await viewing.groupDetail(sql, id(c, "group")));
+    return c.json(await viewing.groupDetail(sql, id(c, "group"), now()));
   });
   v1.post("/groups/:group/join-code", async (c) => {
     await sql.begin((tx) => groups.rotateCode(tx, c.get("userId"), id(c, "group")));
-    return c.json(await viewing.groupDetail(sql, id(c, "group")));
+    return c.json(await viewing.groupDetail(sql, id(c, "group"), now()));
   });
   // 본인 ID면 탈퇴, 다른 멤버의 ID면 방장의 내보내기.
   v1.delete("/groups/:group/members/:member", async (c) => {
@@ -111,7 +112,8 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
 
   v1.get(
     "/groups/:group/rounds/current",
-    async (c) => c.json(await viewing.currentRoundView(sql, c.get("userId"), id(c, "group"))),
+    async (c) =>
+      c.json(await viewing.currentRoundView(sql, c.get("userId"), id(c, "group"), now())),
   );
   v1.get(
     "/groups/:group/rounds",
@@ -125,10 +127,37 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     const next = await sql.begin((tx) => turns.nudge(tx, c.get("userId"), id(c, "group"), now()));
     return c.json({ next_available_at: next });
   });
+  // 이 사람 없이 끝낼 수 없으면 rest_until까지 쉰다. 아니면 null이고 차례가 넘어간다.
+  v1.post("/groups/:group/sit-out", async (c) => {
+    const until = await sql.begin((tx) => sitOut(tx, c.get("userId"), id(c, "group"), now()));
+    return c.json({ rest_until: until });
+  });
   v1.get(
     "/rounds/:round/result",
     async (c) => c.json(await viewing.result(sql, c.get("userId"), id(c, "round"))),
   );
+
+  v1.get(
+    "/rounds/:round/comments",
+    async (c) => c.json(await comments.listComments(sql, c.get("userId"), id(c, "round"))),
+  );
+  // 댓글 ID는 앱이 만들어 보낸다.
+  v1.put("/rounds/:round/comments/:comment", async (c) => {
+    const { text } = await body(c);
+    await comments.addComment(
+      sql,
+      c.get("userId"),
+      id(c, "round"),
+      id(c, "comment"),
+      text,
+      now(),
+    );
+    return c.body(null, 204);
+  });
+  v1.delete("/comments/:comment", async (c) => {
+    await comments.removeComment(sql, c.get("userId"), id(c, "comment"));
+    return c.body(null, 204);
+  });
 
   v1.get("/turns/:turn/input", async (c) => {
     const { turn, text } = await turns.getInput(sql, c.get("userId"), id(c, "turn"));

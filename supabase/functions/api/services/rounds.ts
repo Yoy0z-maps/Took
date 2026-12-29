@@ -2,7 +2,8 @@ import type { Db, Group, Prompt, Round, Submission, Turn } from "../db.ts";
 import { assignOrder, MIN_MEMBERS, planRoles, replanRoles } from "../domain/relay.ts";
 import { nextOpening } from "../domain/schedule.ts";
 import type { Content } from "../domain/types.ts";
-import { activeMemberIds, lockGroup } from "./access.ts";
+import { conflict } from "../errors.ts";
+import { activeMemberIds, lockGroup, requireMember } from "./access.ts";
 
 export async function currentRound(db: Db, groupId: string): Promise<Round | null> {
   const [round] = await db<Round[]>`
@@ -79,8 +80,10 @@ export async function activateNext(db: Db, round: Round, now: Date) {
   const turn = turns.find((t) => t.status === "WAITING")!;
   const source = turns.findLast((t) => t.status === "SUBMITTED");
   const kind: Content = source ? (await getSubmission(db, source.id))!.kind : "PROMPT";
+  // 불참해서 쉬는 사람이면 쉬는 시간이 끝날 때 알리고, 그때부터 찌를 수 있다.
+  const start = turn.rest_until && turn.rest_until > now ? turn.rest_until : now;
   await db`
-    update turns set status = 'ACTIVE', activated_at = ${now}, input_kind = ${kind},
+    update turns set status = 'ACTIVE', activated_at = ${start}, input_kind = ${kind},
       input_turn_id = ${source?.id ?? null}
     where id = ${turn.id}`;
   await notify(db, {
@@ -89,7 +92,7 @@ export async function activateNext(db: Db, round: Round, now: Date) {
     to: turn.user_id,
     body: "지금 네 차례야! 친구에게 재미를 툭!",
     data: { group_id: round.group_id, turn_id: turn.id },
-  }, now);
+  }, start);
 }
 
 /** 2명 이상이면 다음 날로 예약하고, 모자라면 예약을 지운다. */
@@ -117,33 +120,86 @@ export async function completeRound(db: Db, round: Round, correct: boolean, now:
   }
 }
 
+/** 이 사람이 빠졌을 때의 역할. plan이 null이면 릴레이를 끝낼 수 없다. */
+async function planWithout(db: Db, turns: Turn[], mine: Turn) {
+  const active = turns.find((t) => t.status === "ACTIVE" && t !== mine);
+  const waiting = turns.filter((t) => t.status === "WAITING" && t !== mine);
+  const source = turns.findLast((t) => t.status === "SUBMITTED");
+  const given: Content = source ? (await getSubmission(db, source.id))!.kind : "PROMPT";
+  return { active, waiting, plan: replanRoles(waiting.length, given, active?.role ?? null) };
+}
+
+async function applyPlan(
+  db: Db,
+  round: Round,
+  { active, waiting, plan }: Awaited<ReturnType<typeof planWithout>>,
+  now: Date,
+) {
+  if (active) await db`update turns set role = ${plan!.active} where id = ${active.id}`;
+  for (const [i, turn] of waiting.entries()) {
+    await db`update turns set role = ${plan!.waiting[i]} where id = ${turn.id}`;
+  }
+  if (!active) await activateNext(db, round, now);
+}
+
+const isLeft = (turn?: Turn) => turn?.status === "WAITING" || turn?.status === "ACTIVE";
+
 /** 그룹을 나간 사람의 남은 차례를 없애고 릴레이를 이어 붙인다. */
 export async function dropParticipant(db: Db, group: Group, userId: string, now: Date) {
   const round = await currentRound(db, group.id);
   if (!round) return;
   const turns = await turnsOf(db, round.id);
   const mine = turns.find((t) => t.user_id === userId);
-  if (!mine || (mine.status !== "WAITING" && mine.status !== "ACTIVE")) return;
+  if (!mine || !isLeft(mine)) return;
   await db`update turns set status = 'REMOVED' where id = ${mine.id}`;
+  const next = await planWithout(db, turns, mine);
+  if (next.plan) return await applyPlan(db, round, next, now);
+  // 추측할 그림을 만들 수 없다. 같은 제시어로 다음 날 다시 시작한다.
+  await db`
+    update turns set status = 'REMOVED'
+    where round_id = ${round.id} and status in ('WAITING', 'ACTIVE')`;
+  await db`
+    update rounds set status = 'CANCELLED', closed_at = ${now} where id = ${round.id}`;
+  await scheduleNext(db, group.id, now);
+}
 
-  const active = turns.find((t) => t.status === "ACTIVE" && t !== mine);
-  const waiting = turns.filter((t) => t.status === "WAITING" && t !== mine);
-  const source = turns.findLast((t) => t.status === "SUBMITTED");
-  const given: Content = source ? (await getSubmission(db, source.id))!.kind : "PROMPT";
-  const plan = replanRoles(waiting.length, given, active?.role ?? null);
-  if (!plan) {
-    // 추측할 그림을 만들 수 없다. 같은 제시어로 다음 날 다시 시작한다.
-    await db`
-      update turns set status = 'REMOVED'
-      where round_id = ${round.id} and status in ('WAITING', 'ACTIVE')`;
-    await db`
-      update rounds set status = 'CANCELLED', closed_at = ${now} where id = ${round.id}`;
-    await scheduleNext(db, group.id, now);
-    return;
+/**
+ * 오늘은 불참하기. 차례를 다음 사람에게 넘긴다.
+ * 이 사람 없이는 끝낼 수 없으면 앞 사람들의 그림을 버리지 않도록 차례를 남기고 다음 날까지 쉰다.
+ * 쉬는 중에도 마음이 바뀌면 바로 할 수 있다. 쉬게 되면 다시 시작하는 시각을 돌려준다.
+ */
+export async function sitOut(
+  db: Db,
+  userId: string,
+  groupId: string,
+  now: Date,
+): Promise<Date | null> {
+  await lockGroup(db, groupId);
+  await requireMember(db, groupId, userId);
+  const round = await currentRound(db, groupId);
+  const turns = round ? await turnsOf(db, round.id) : [];
+  const mine = turns.find((t) => t.user_id === userId);
+  if (!round || !mine || !isLeft(mine)) {
+    throw conflict("NOTHING_TO_SKIP", "지금은 불참할 차례가 없어요.");
   }
-  if (active) await db`update turns set role = ${plan.active} where id = ${active.id}`;
-  for (const [i, turn] of waiting.entries()) {
-    await db`update turns set role = ${plan.waiting[i]} where id = ${turn.id}`;
+  if (mine.rest_until && mine.rest_until > now) return mine.rest_until;
+  const next = await planWithout(db, turns, mine);
+  if (next.plan) {
+    await db`update turns set status = 'SKIPPED' where id = ${mine.id}`;
+    await applyPlan(db, round, next, now);
+    return null;
   }
-  if (!active) await activateNext(db, round, now);
+  const until = nextOpening(now);
+  await db`update turns set rest_until = ${until} where id = ${mine.id}`;
+  if (mine.status === "ACTIVE") {
+    await db`update turns set activated_at = ${until} where id = ${mine.id}`;
+    await notify(db, {
+      key: `rested:${mine.id}:${until.toISOString()}`,
+      kind: "YOUR_TURN",
+      to: userId,
+      body: "푹 쉬었어? 다시 네 차례야!",
+      data: { group_id: groupId, turn_id: mine.id },
+    }, until);
+  }
+  return until;
 }
