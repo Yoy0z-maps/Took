@@ -3,9 +3,13 @@ import { canonicalCode, generateCode } from "../domain/joinCode.ts";
 import { MAX_MEMBERS, MIN_MEMBERS } from "../domain/relay.ts";
 import { commonPromptSeq } from "../domain/schedule.ts";
 import { collapse, lengthOf } from "../domain/text.ts";
-import { conflict, DomainError, invalid } from "../errors.ts";
+import { conflict, DomainError, invalid, notFound } from "../errors.ts";
+import { leaveGames } from "./games.ts";
 import { activeMemberIds, getMember, lockGroup, requireMember } from "./access.ts";
 import { currentRound, dropParticipant, scheduleNext } from "./rounds.ts";
+
+/** 약관이나 개인정보처리방침이 바뀌어 다시 동의를 받아야 할 때 올린다. */
+const TERMS_VERSION = 1;
 
 export function cleanName(value: unknown, limit: number, label: string): string {
   const name = typeof value === "string" ? collapse(value) : "";
@@ -17,6 +21,38 @@ export async function saveProfile(db: Db, userId: string, nickname: string) {
   await db`
     insert into profiles (id, nickname) values (${userId}, ${nickname})
     on conflict (id) do update set nickname = excluded.nickname`;
+}
+
+/** 약관에 동의한다. 툭AI에게 그림을 보내는 것은 선택이고 언제든 바꿀 수 있다. */
+export async function saveConsent(
+  db: Db,
+  userId: string,
+  terms: unknown,
+  ai: unknown,
+  now: Date,
+) {
+  await requireProfile(db, userId);
+  if (terms !== undefined) {
+    if (terms !== TERMS_VERSION) throw conflict("TERMS_CHANGED", "앱을 새 버전으로 바꿔 주세요.");
+    await db`
+      update profiles set terms_version = ${TERMS_VERSION}, terms_agreed_at = ${now}
+      where id = ${userId}`;
+  }
+  if (ai !== undefined) {
+    if (typeof ai !== "boolean") throw invalid("요청 형식이 올바르지 않아요.");
+    await db`
+      update profiles set ai_consent = ${ai}, ai_consent_at = ${now} where id = ${userId}`;
+  }
+}
+
+/** 내 정보. 동의 상태는 본인에게만 준다. */
+export async function myAccount(db: Db, userId: string) {
+  const [row] = await db`
+    select id as user_id, nickname, avatar_id, ai_consent,
+      terms_version is not distinct from ${TERMS_VERSION} as terms_agreed
+    from profiles where id = ${userId}`;
+  if (!row) throw notFound();
+  return { ...row, terms_version: TERMS_VERSION };
 }
 
 export async function requireProfile(db: Db, userId: string) {
@@ -83,7 +119,7 @@ export async function joinGroup(
   return group.id;
 }
 
-async function requireOwner(db: Db, group: Group, userId: string) {
+export async function requireOwner(db: Db, group: Group, userId: string) {
   await requireMember(db, group.id, userId);
   if (group.owner_id !== userId) {
     throw new DomainError(403, "ACTION_FORBIDDEN", "방장만 할 수 있어요.");
@@ -115,6 +151,7 @@ export async function removeMember(
     await db`update groups set owner_id = ${remaining[0]} where id = ${groupId}`;
   }
   await dropParticipant(db, group, target, now);
+  await leaveGames(db, groupId, target, now);
   if (remaining.length < MIN_MEMBERS) {
     await db`update groups set next_open_at = null where id = ${groupId}`;
   }

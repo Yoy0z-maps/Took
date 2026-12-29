@@ -1,13 +1,21 @@
 import { type Context, Hono } from "hono";
+import { cors } from "hono/cors";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { authenticate, type VerifyToken } from "./auth.ts";
 import type { Sql } from "./db.ts";
 import { MAX_BYTES, processDrawing } from "./domain/drawing.ts";
+import { parseStrokes } from "./domain/games.ts";
 import { DomainError, invalid, notFound } from "./errors.ts";
 import type { PushService } from "./expoPush.ts";
+import type { GameAi } from "./gameAi.ts";
 import { requireMember } from "./services/access.ts";
+import { runNextJob } from "./services/aiJobs.ts";
 import * as avatars from "./services/avatars.ts";
 import * as comments from "./services/comments.ts";
+import { stockPrompts } from "./services/gamePrompts.ts";
+import * as gameReview from "./services/gameReview.ts";
+import * as games from "./services/games.ts";
+import * as gameViews from "./services/gameViews.ts";
 import * as groups from "./services/groups.ts";
 import { type AskLlm, generateWeek } from "./services/prompts.ts";
 import * as pushes from "./services/pushes.ts";
@@ -21,6 +29,8 @@ export interface Deps {
   store: DrawingStore;
   verifyToken: VerifyToken;
   askLlm: AskLlm;
+  gameAi: GameAi;
+  reviewer: gameReview.Reviewer;
   push: PushService;
   cronSecret: string;
   now: () => Date;
@@ -69,19 +79,24 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     await next();
   });
 
-  v1.get("/me", async (c) => c.json(await viewing.profile(sql, c.get("userId"))));
+  v1.get("/me", async (c) => c.json(await groups.myAccount(sql, c.get("userId"))));
   v1.put("/me", async (c) => {
     const nickname = groups.cleanName((await body(c)).nickname, 20, "닉네임");
     await groups.saveProfile(sql, c.get("userId"), nickname);
-    return c.json(await viewing.profile(sql, c.get("userId")));
+    return c.json(await groups.myAccount(sql, c.get("userId")));
   });
   v1.put("/me/avatar", async (c) => {
     await avatars.setAvatar(sql, store, c.get("userId"), await uploadedFile(c));
-    return c.json(await viewing.profile(sql, c.get("userId")));
+    return c.json(await groups.myAccount(sql, c.get("userId")));
   });
   v1.delete("/me/avatar", async (c) => {
     await avatars.setAvatar(sql, store, c.get("userId"), null);
-    return c.json(await viewing.profile(sql, c.get("userId")));
+    return c.json(await groups.myAccount(sql, c.get("userId")));
+  });
+  v1.put("/me/consent", async (c) => {
+    const { terms_version, ai } = await body(c);
+    await groups.saveConsent(sql, c.get("userId"), terms_version, ai, now());
+    return c.json(await groups.myAccount(sql, c.get("userId")));
   });
   v1.get("/me/drawings", async (c) => c.json(await viewing.myDrawings(sql, c.get("userId"))));
   v1.get("/avatars/:avatar", async (c) => {
@@ -207,6 +222,78 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
       await store.get(await viewing.drawingKey(sql, c.get("userId"), id(c, "turn"), true)),
     ));
 
+  // 그림 대결, 4초 챌린지, 라이어 게임
+  v1.get(
+    "/groups/:group/games",
+    async (c) => c.json(await gameViews.todayGames(sql, c.get("userId"), id(c, "group"), now())),
+  );
+  v1.put("/groups/:group/games", async (c) => {
+    const { games: enabled, ai_judge } = await body(c);
+    await sql.begin((tx) => games.setGames(tx, c.get("userId"), id(c, "group"), enabled, ai_judge));
+    return c.json(await gameViews.todayGames(sql, c.get("userId"), id(c, "group"), now()));
+  });
+  v1.get(
+    "/groups/:group/games/history",
+    async (c) => c.json(await gameViews.gameHistory(sql, c.get("userId"), id(c, "group"))),
+  );
+  const gameView = async (c: Context<Env>) =>
+    c.json(await gameViews.gameView(sql, c.get("userId"), id(c, "game"), now()));
+  v1.get("/games/:game", gameView);
+  v1.post("/games/:game/start", async (c) => {
+    return c.json(
+      await sql.begin((tx) => games.start(tx, c.get("userId"), id(c, "game"), now())),
+    );
+  });
+  v1.post("/games/:game/drawing", async (c) => {
+    const drawing = processDrawing(await uploadedFile(c));
+    await sql.begin((tx) =>
+      games.submitGame(tx, store, c.get("userId"), id(c, "game"), drawing, now())
+    );
+    return await gameView(c);
+  });
+  v1.post("/games/:game/strokes", async (c) => {
+    const strokes = parseStrokes((await body(c)).strokes);
+    await sql.begin((tx) =>
+      games.submitGame(tx, store, c.get("userId"), id(c, "game"), strokes, now())
+    );
+    return await gameView(c);
+  });
+  v1.post("/games/:game/skip", async (c) => {
+    await sql.begin((tx) => games.skip(tx, c.get("userId"), id(c, "game"), now()));
+    return await gameView(c);
+  });
+  v1.post("/games/:game/vote", async (c) => {
+    const { candidate } = await body(c);
+    await sql.begin((tx) =>
+      games.vote(tx, c.get("userId"), id(c, "game"), String(candidate), now())
+    );
+    return await gameView(c);
+  });
+  v1.post("/games/:game/feedback", async (c) => {
+    const { kind, value } = await body(c);
+    await gameViews.addFeedback(sql, c.get("userId"), id(c, "game"), kind, value, now());
+    return c.body(null, 204);
+  });
+  v1.get("/games/:game/drawings/:drawing", async (c) =>
+    png(
+      await store.get(
+        await gameViews.gameDrawingKey(sql, c.get("userId"), id(c, "game"), id(c, "drawing")),
+      ),
+    ));
+
+  // 제시어 검수 페이지. 로그인 대신 디스코드로 보낸 서명된 링크로 확인한다.
+  const review = new Hono();
+  if (deps.reviewer.page) review.use(cors({ origin: new URL(deps.reviewer.page).origin }));
+  review.get("/", async (c) => {
+    const auth = c.req.header("Authorization");
+    return c.json(await gameReview.listReview(sql, deps.reviewer, auth, now()));
+  });
+  review.post("/", async (c) => {
+    const auth = c.req.header("Authorization");
+    const { decisions } = await body(c);
+    return c.json(await gameReview.saveReview(sql, deps.reviewer, auth, decisions, now()));
+  });
+
   // pg_cron만 부르는 예약 작업.
   const internal = new Hono();
   internal.use(async (c, next) => {
@@ -231,6 +318,18 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     await pushes.checkReceipts(sql, deps.push, now());
     return c.json(count);
   });
+  internal.post("/run-games", async (c) => {
+    const count = await games.runGames(sql, now(), random);
+    // 함수의 실행 시간 안에 끝나도록 LLM 일은 한 번에 하나만 한다.
+    const worked = await runNextJob(sql, store, deps.gameAi, now);
+    const asked = await gameReview.askForReview(sql, deps.reviewer, now());
+    return c.json({ ...count, worked, asked });
+  });
+  internal.post("/stock-game-prompts", async (c) => {
+    const queued = await stockPrompts(sql, now());
+    const asked = await gameReview.askForReview(sql, deps.reviewer, now());
+    return c.json({ queued, asked });
+  });
   internal.post("/generate-prompts", async (c) => {
     const week = await generateWeek(sql, deps.askLlm);
     return c.json({ created: week.length });
@@ -239,6 +338,7 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   const app = new Hono().basePath("/api");
   app.get("/health", (c) => c.json({ status: "ok" }));
   app.route("/v1", v1);
+  app.route("/review", review);
   app.route("/internal", internal);
   app.notFound(() => {
     throw notFound();

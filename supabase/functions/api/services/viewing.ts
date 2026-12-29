@@ -3,6 +3,7 @@ import type { Db, Group, Round, Submission, Turn } from "../db.ts";
 import { dayCount } from "../domain/schedule.ts";
 import { conflict, notFound } from "../errors.ts";
 import { getMember, requireMember } from "./access.ts";
+import { gamesToDo } from "./gameViews.ts";
 import { currentRound, getSubmission, turnsOf } from "./rounds.ts";
 import { nudgeableAt } from "./turns.ts";
 
@@ -15,13 +16,13 @@ type WidgetState = "PROMPT" | "MY_TURN" | "LATEST_DRAWING" | "WAITING" | "COMPLE
 const drawingUrl = (turnId: string, blurred = false) =>
   `/api/v1/drawings/${turnId}${blurred ? "/blurred" : ""}`;
 
-interface Person {
+export interface Person {
   user_id: string;
   nickname: string;
   avatar_id: string | null;
 }
 
-async function people(db: Db, userIds: string[]): Promise<Map<string, Person>> {
+export async function people(db: Db, userIds: string[]): Promise<Map<string, Person>> {
   const rows = await db<Person[]>`
     select id as user_id, nickname, avatar_id from profiles where id in ${db(userIds)}`;
   return new Map(rows.map((r) => [r.user_id, r]));
@@ -60,7 +61,10 @@ export async function myGroups(db: Db, userId: string, now: Date) {
   const rows = await db<{ group_id: string }[]>`
     select group_id from group_members where user_id = ${userId} and left_at is null
     order by joined_at`;
-  return Promise.all(rows.map((r) => groupDetail(db, r.group_id, now)));
+  return Promise.all(rows.map(async (r) => ({
+    ...await groupDetail(db, r.group_id, now),
+    games_to_do: await gamesToDo(db, userId, r.group_id),
+  })));
 }
 
 const isResting = (t: Turn, now: Date) =>
@@ -215,12 +219,6 @@ export async function myDrawings(db: Db, userId: string) {
     where t.user_id = ${userId} and s.kind = 'DRAWING' and r.status = 'COMPLETED'
     order by r.closed_at desc limit 60`;
   return rows.map((r) => ({ drawing_url: drawingUrl(r.id), prompt: r.prompt_text }));
-}
-
-export async function profile(db: Db, userId: string): Promise<Person> {
-  const person = (await people(db, [userId])).get(userId);
-  if (!person) throw notFound();
-  return person;
 }
 
 export function turnInputView(turn: Turn, text: string | null) {

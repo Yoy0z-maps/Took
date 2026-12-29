@@ -2,6 +2,8 @@ import { createApp } from "./app.ts";
 import { supabaseAuth } from "./auth.ts";
 import { connect } from "./db.ts";
 import { expoPush } from "./expoPush.ts";
+import { openAiGames } from "./gameAi.ts";
+import { postToDiscord } from "./services/gameReview.ts";
 import { askOpenAI } from "./services/prompts.ts";
 import { supabaseStore } from "./storage.ts";
 
@@ -18,14 +20,20 @@ function secretKey(): string {
 }
 
 const url = env("SUPABASE_URL");
+const openAiKey = Deno.env.get("OPENAI_API") ?? "";
+const model = Deno.env.get("PROMPT_MODEL") ?? "gpt-6.2-sol";
 const app = createApp({
   sql: connect(env("SUPABASE_DB_URL")),
   store: supabaseStore(url, secretKey()),
   verifyToken: supabaseAuth(url),
-  askLlm: askOpenAI(
-    Deno.env.get("OPENAI_API") ?? "",
-    Deno.env.get("PROMPT_MODEL") ?? "gpt-6.2-sol",
-  ),
+  askLlm: askOpenAI(openAiKey, model),
+  gameAi: openAiGames(openAiKey, model),
+  // 둘 중 하나라도 없으면 검수 알림을 보내지 않고, 검수할 제시어는 PENDING으로 남는다.
+  reviewer: {
+    webhook: Deno.env.get("DISCORD_WEBHOOK") ?? "",
+    page: Deno.env.get("REVIEW_PAGE") ?? "",
+    post: postToDiscord,
+  },
   // 주소는 로컬 테스트에서만 바꾼다. 접근 토큰은 Expo에서 강화된 푸시 보안을 켰을 때만 필요하다.
   push: expoPush(
     Deno.env.get("EXPO_PUSH_URL") ?? "https://exp.host/--/api/v2/push",

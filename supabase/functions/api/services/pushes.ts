@@ -59,9 +59,14 @@ const claim = (sql: Sql, now: Date) =>
       c.created_at > ${new Date(now.getTime() - DAY)}
       and exists (select 1 from group_members m
         where m.group_id = g.id and m.user_id = c.recipient_id and m.left_at is null)
-      and (c.kind = 'ROUND_COMPLETED' or exists (select 1 from turns t
-        where t.id = (c.payload->>'turn_id')::uuid and t.user_id = c.recipient_id
-          and t.status = 'ACTIVE')) as wanted
+      and (c.kind in ('ROUND_COMPLETED', 'GAMES_OPENED', 'GAME_CLOSED')
+        or exists (select 1 from turns t
+          where t.id = (c.payload->>'turn_id')::uuid and t.user_id = c.recipient_id
+            and t.status = 'ACTIVE')
+        or exists (select 1 from game_players p
+          where p.id = (c.payload->>'player_id')::uuid and p.status = 'ACTIVE')
+        or exists (select 1 from game_sessions s
+          where s.id = (c.payload->>'session_id')::uuid and s.status = 'VOTING')) as wanted
     from claimed c join groups g on g.id = (c.payload->>'group_id')::uuid
     order by c.id`;
 

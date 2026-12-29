@@ -4,6 +4,7 @@ import { nudgeAvailableAt } from "../domain/nudge.ts";
 import { collapse, isCorrect, lengthOf } from "../domain/text.ts";
 import { outputOf } from "../domain/types.ts";
 import { conflict, invalid, notFound } from "../errors.ts";
+import { sha256 } from "../hash.ts";
 import type { DrawingStore } from "../storage.ts";
 import { lockGroup, requireMember } from "./access.ts";
 import { activateNext, completeRound, getSubmission, notify } from "./rounds.ts";
@@ -31,11 +32,6 @@ export async function getInput(db: Db, userId: string, turnId: string) {
     ? round.prompt_text
     : (await getSubmission(db, turn.input_turn_id!))!.body;
   return { turn, text };
-}
-
-async function sha256(data: Uint8Array): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data as BufferSource));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export async function submit(

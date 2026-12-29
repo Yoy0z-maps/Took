@@ -4,21 +4,24 @@ import { encode } from "fast-png";
 import { createApp } from "../api/app.ts";
 import { connect, type Sql } from "../api/db.ts";
 import type { PushMessage, PushOutcome } from "../api/expoPush.ts";
+import type { GameAi } from "../api/gameAi.ts";
 import type { Candidate } from "../api/services/prompts.ts";
 
 const ADMIN = Deno.env.get("TEST_DB_ADMIN") ??
   "postgresql://postgres:postgres@127.0.0.1:56322/postgres";
+/** 여러 작업 폴더에서 동시에 테스트하면 TEST_DB로 데이터베이스를 나눈다. */
+const TEST_DB = Deno.env.get("TEST_DB") ?? "took_test";
 export const PROMPTS = ["선인장", "졸린 사자", "문어"];
 export const CRON = "test-cron-secret";
 
 /** 개발 데이터를 건드리지 않도록 별도 데이터베이스에 실제 스키마 마이그레이션을 적용한다. */
 export async function prepareDatabase(): Promise<Sql> {
   const admin = connect(ADMIN, 1);
-  await admin`drop database if exists took_test with (force)`;
-  await admin`create database took_test`;
+  await admin`drop database if exists ${admin(TEST_DB)} with (force)`;
+  await admin`create database ${admin(TEST_DB)}`;
   await admin.end();
   const sql = connect(
-    `${ADMIN.replace(/\/postgres$/, "/took_test")}?client_min_messages=warning`,
+    `${ADMIN.replace(/\/postgres$/, `/${TEST_DB}`)}?client_min_messages=warning`,
     8,
   );
   await sql.unsafe(`
@@ -31,6 +34,7 @@ export async function prepareDatabase(): Promise<Sql> {
       "20261229000300_push",
       "20261229000500_sit_out_and_comments",
       "20261229000600_avatars",
+      "20261230000000_games",
     ]
   ) {
     const file = new URL(`../../migrations/${name}.sql`, import.meta.url);
@@ -71,6 +75,18 @@ export class World {
   pushDown = false;
   tickets = new Map<string, string>();
   receipts = new Map<string, string>();
+  /** 툭AI가 할 답. 테스트마다 필요한 것만 바꾼다. */
+  ai: GameAi = {
+    model: "test",
+    write: () => Promise.resolve([]),
+    review: (_, prompts) => Promise.resolve(prompts.map(() => null)),
+    guess: (hints) => Promise.resolve(hints.map(() => [])),
+    pick: (_, images) => Promise.resolve({ candidate: images[0].candidate, comment: "멋져!" }),
+    rate: () => Promise.resolve({ score: 77, comment: "귀여워!" }),
+  };
+  /** 디스코드로 보낸 메시지 */
+  discord: Json[] = [];
+  random = Math.random;
   app;
 
   constructor(readonly sql: Sql) {
@@ -99,6 +115,19 @@ export class World {
             new Map(ids.map((id) => [id, { id, error: this.receipts.get(id.split("#")[0]) }])),
           ),
       },
+      gameAi: {
+        model: "test",
+        write: (...a) => this.ai.write(...a),
+        review: (...a) => this.ai.review(...a),
+        guess: (...a) => this.ai.guess(...a),
+        pick: (...a) => this.ai.pick(...a),
+        rate: (...a) => this.ai.rate(...a),
+      },
+      reviewer: {
+        webhook: "https://discord.test/secret-webhook",
+        page: "https://review.test/took/review/",
+        post: (_, message) => Promise.resolve(void this.discord.push(message)),
+      },
       cronSecret: CRON,
       now: () => this.now,
       random: Math.random,
@@ -107,8 +136,10 @@ export class World {
 
   static async create(sql: Sql): Promise<World> {
     await sql`truncate profiles, groups, group_members, prompts, rounds, turns, submissions,
-      nudges, comments, notification_outbox, device_tokens, push_tickets restart identity cascade`;
+      nudges, comments, game_prompts, game_sessions, game_players, game_submissions, game_votes,
+      game_ai_reviews, ai_jobs, game_feedback, notification_outbox, device_tokens, push_tickets restart identity cascade`;
     await sql`truncate auth.users cascade`;
+    await sql`update app_settings set game_review_sent_at = null`;
     for (const [i, text] of PROMPTS.entries()) {
       await sql`insert into prompts (seq, text, difficulty, status)
         values (${i + 1}, ${text}, 'EASY', 'PUBLISHED')`;
@@ -170,6 +201,12 @@ export class World {
   async tick(hours = 0): Promise<number> {
     this.now = new Date(this.now.getTime() + hours * 3_600_000);
     return (await (await this.internal("/open-rounds")).json()).opened;
+  }
+
+  /** 시간을 보내고 새 게임 예약 작업을 한 번 돌린다. */
+  async runGames(minutes = 0): Promise<Json> {
+    this.now = new Date(this.now.getTime() + minutes * 60_000);
+    return await (await this.internal("/run-games")).json();
   }
 
   /** 시간을 보내고 푸시 발송 작업을 한 번 돌린다. */

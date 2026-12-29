@@ -15,3 +15,13 @@ export const commonPromptSeq = (at: Date, firstDay: string): number =>
 
 /** 시작한 날을 1일째로 센 한국 날짜 수. */
 export const dayCount = (from: Date, now: Date): number => koreanDay(now) - koreanDay(from) + 1;
+
+/** at이 속한 한국 날짜("YYYY-MM-DD"). */
+export const koreanDate = (at: Date): string =>
+  new Date(koreanDay(at) * DAY).toISOString().slice(0, 10);
+
+export const koreanHour = (at: Date): number => new Date(at.getTime() + KST_OFFSET).getUTCHours();
+
+/** 한국 날짜 day의 hour시. 24는 다음 날 0시다. */
+export const koreanTime = (day: string, hour: number): Date =>
+  new Date(Date.parse(`${day}T00:00:00Z`) - KST_OFFSET + hour * 3_600_000);

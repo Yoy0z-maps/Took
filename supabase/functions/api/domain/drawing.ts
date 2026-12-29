@@ -50,12 +50,18 @@ export function processDrawing(data: Uint8Array): Drawing {
   if (blank) throw invalid("빈 그림은 보낼 수 없어요.", "EMPTY_DRAWING");
   return {
     original: encode({ width, height, data: rgb, channels: 3, depth: 8 }),
-    blurred: shrink(rgb, width, height),
+    blurred: shrink(rgb, width, height, PREVIEW_SIDE),
   };
 }
 
-function shrink(rgb: Uint8Array, width: number, height: number): Uint8Array {
-  const scale = Math.min(1, PREVIEW_SIDE / Math.max(width, height));
+/** 저장해 둔 그림을 툭AI에게 보낼 크기로 줄인다. 모든 후보에 같은 크기를 쓴다. */
+export function resize(png: Uint8Array, side: number): Uint8Array {
+  const { data, width, height } = decode(png);
+  return shrink(data as Uint8Array, width, height, side);
+}
+
+function shrink(rgb: Uint8Array, width: number, height: number, side: number): Uint8Array {
+  const scale = Math.min(1, side / Math.max(width, height));
   const [w, h] = [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
   const sums = new Float64Array(w * h * 3);
   const counts = new Uint32Array(w * h);
