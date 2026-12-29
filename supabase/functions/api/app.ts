@@ -113,8 +113,8 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     return c.json(await groups.myAccount(sql, c.get("userId")));
   });
   v1.put("/me/consent", async (c) => {
-    const { terms_version, ai } = await body(c);
-    await groups.saveConsent(sql, c.get("userId"), terms_version, ai, now());
+    const { terms_version, ai, ai_notice } = await body(c);
+    await groups.saveConsent(sql, c.get("userId"), terms_version, ai, ai_notice, now());
     return c.json(await groups.myAccount(sql, c.get("userId")));
   });
   v1.get(
@@ -241,8 +241,10 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   v1.post("/turns/:turn/text", async (c) => {
     const [key, { text }] = [idempotencyKey(c), await body(c)];
     if (typeof text !== "string") throw invalid(ERRORS.TEXT_REQUIRED);
+    // AI를 기다리는 동안 그룹을 잠그지 않도록 제출하기 전에 묻는다.
+    const close = await turns.isClose(sql, deps.gameAi, c.get("userId"), id(c, "turn"), text);
     const done = await sql.begin((tx) =>
-      turns.submit(tx, store, c.get("userId"), id(c, "turn"), text, key, now())
+      turns.submit(tx, store, c.get("userId"), id(c, "turn"), text, key, now(), close)
     );
     return c.json({ round_id: done.roundId, round_status: done.status });
   });

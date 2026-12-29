@@ -108,9 +108,17 @@ export async function scheduleNext(db: Db, groupId: string, now: Date) {
     where id = ${groupId}`;
 }
 
-export async function completeRound(db: Db, round: Round, correct: boolean, now: Date) {
+export async function completeRound(
+  db: Db,
+  round: Round,
+  guess: "EXACT" | "CLOSE" | "WRONG",
+  now: Date,
+) {
   await db`
-    update rounds set status = 'COMPLETED', closed_at = ${now}, guessed_correctly = ${correct}
+    update rounds set status = 'COMPLETED', closed_at = ${now}, guessed_correctly = ${
+    guess !== "WRONG"
+  },
+      guess_close = ${guess === "CLOSE"}
     where id = ${round.id}`;
   await db`
     update groups set next_prompt_seq = ${round.prompt_seq + 1} where id = ${round.group_id}`;

@@ -19,6 +19,8 @@ export interface Me extends Profile {
   terms_version?: number;
   /** 내 그림을 툭AI(OpenAI)에게 보여 줘도 되는가. */
   ai_consent?: boolean;
+  /** 툭AI로 무엇을 보내는지 지금 안내를 봐야 한다. 동의를 거둔 사람은 false다. */
+  ai_notice_due?: boolean;
 }
 export interface MyDrawing {
   drawing_url: string;
@@ -73,6 +75,8 @@ export interface PastRound {
   prompt_seq: number;
   prompt: string;
   guessed_correctly: boolean;
+  /** 똑같지는 않지만 툭AI가 정답으로 인정했다. */
+  guess_close?: boolean;
   closed_at: string;
   comment_count: number;
 }
@@ -140,7 +144,7 @@ async function json<T>(method: string, path: string, body?: object, key?: string
 export const api = {
   me: () => json<Me>('GET', '/me'),
   saveNickname: (nickname: string) => json<Me>('PUT', '/me', { nickname }),
-  saveConsent: (consent: { terms_version?: number; ai?: boolean }) => json<Me>('PUT', '/me/consent', consent),
+  saveConsent: (consent: { terms_version?: number; ai?: true; ai_notice?: number }) => json<Me>('PUT', '/me/consent', consent),
   deleteAccount: (apple_code?: string) => json<{ apple_revoked: boolean }>('POST', '/me/delete', { apple_code }),
   saveDevice: async (token: string) => {
     await send('PUT', '/api/v1/me/device', { token });

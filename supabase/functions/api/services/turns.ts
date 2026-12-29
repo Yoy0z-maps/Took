@@ -1,14 +1,17 @@
-import type { Db, Round, Turn } from "../db.ts";
+import type { Db, Round, Sql, Turn } from "../db.ts";
 import type { Drawing } from "../domain/drawing.ts";
+import { aiAvailable } from "../domain/games.ts";
 import { nudgeAvailableAt } from "../domain/nudge.ts";
 import { collapse, isCorrect, lengthOf } from "../domain/text.ts";
 import { outputOf } from "../domain/types.ts";
 import { answersOf, promptOf } from "../domain/versions.ts";
+import type { GameAi } from "../gameAi.ts";
 import { conflict, invalid, notFound } from "../errors.ts";
 import { ERRORS, fill, type Language, PUSH } from "../i18n.ts";
 import { sha256 } from "../hash.ts";
 import type { DrawingStore } from "../storage.ts";
 import { lockGroup, requireMember } from "./access.ts";
+import { AI_NOTICE_VERSION } from "./groups.ts";
 import { activateNext, completeRound, getSubmission, notify } from "./rounds.ts";
 
 const notActive = () => conflict("TURN_NOT_ACTIVE", ERRORS.TURN_NOT_ACTIVE);
@@ -36,6 +39,37 @@ export async function getInput(db: Db, userId: string, turnId: string, language:
   return { turn, text };
 }
 
+/** 정답과 똑같지 않은 추측을 툭AI가 정답으로 볼 만한지. 물을 수 없거나 실패하면 틀린 것으로 하고 릴레이는 끝난다. */
+export async function isClose(
+  sql: Sql,
+  ai: GameAi,
+  userId: string,
+  turnId: string,
+  content: string,
+): Promise<boolean> {
+  const guess = collapse(content);
+  if (!/[\p{L}\p{N}]/u.test(guess) || lengthOf(guess) > 40) return false;
+  // 적은 답을 보낸다는 안내에 동의한 사람의 것만 보낸다. 방장이 툭AI를 끈 그룹도 보내지 않는다.
+  const [round] = await sql<(Round & { time_zone: string })[]>`
+    select r.*, g.time_zone from turns t
+    join rounds r on r.id = t.round_id
+    join groups g on g.id = r.group_id
+    join profiles p on p.id = t.user_id
+    join group_members m on m.group_id = g.id and m.user_id = p.id and m.left_at is null
+    where t.id = ${turnId} and t.user_id = ${userId} and t.role = 'GUESS' and t.status = 'ACTIVE'
+      and r.status = 'IN_PROGRESS' and g.ai_judge
+      and p.ai_consent and p.ai_notice_version >= ${AI_NOTICE_VERSION}`;
+  if (!round || !aiAvailable(round.time_zone)) return false;
+  const answers = answersOf(round.prompt_text, round.aliases, round.versions);
+  if (isCorrect(guess, answers)) return false;
+  try {
+    return await ai.accepts([...new Set(answers)], guess) === true;
+  } catch (e) {
+    console.error("guess check failed", turnId, e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
 export async function submit(
   db: Db,
   store: DrawingStore,
@@ -44,6 +78,7 @@ export async function submit(
   content: string | Drawing,
   idempotencyKey: string,
   now: Date,
+  close = false,
 ): Promise<{ roundId: string; status: Round["status"] }> {
   const text = typeof content === "string" ? collapse(content) : null;
   const drawing = typeof content === "string" ? null : content;
@@ -85,12 +120,8 @@ export async function submit(
     await activateNext(db, round, now);
     return { roundId: round.id, status: "IN_PROGRESS" };
   }
-  await completeRound(
-    db,
-    round,
-    isCorrect(text!, answersOf(round.prompt_text, round.aliases, round.versions)),
-    now,
-  );
+  const exact = isCorrect(text!, answersOf(round.prompt_text, round.aliases, round.versions));
+  await completeRound(db, round, exact ? "EXACT" : close ? "CLOSE" : "WRONG", now);
   return { roundId: round.id, status: "COMPLETED" };
 }
 

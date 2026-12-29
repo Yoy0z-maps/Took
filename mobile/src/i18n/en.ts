@@ -45,7 +45,7 @@ export const en: Texts = {
     age: "[Required] I'm 14 or older",
     termsCheck: '[Required] I agree to the Terms of Use',
     /** 로그인 화면과 안내 화면에서 동의를 대신하는 문장. */
-    aiNotice: 'By continuing, you agree to the Terms of Use and to your drawings being sent to OpenAI (US) so Took AI can review them.',
+    aiNotice: 'By continuing, you agree to the Terms of Use and to your drawings and guesses being sent to OpenAI (US) so Took AI can review them.',
     terms: 'Terms of Use',
     privacy: 'Privacy Policy',
   },
@@ -142,6 +142,7 @@ export const en: Texts = {
     first: 'It started as',
     last: 'It ended as',
     kept: 'It made it all the way through!',
+    close: 'Not word for word, but Took AI says it counts!',
     changed: 'It turned into something else along the way.',
   },
   comments: {

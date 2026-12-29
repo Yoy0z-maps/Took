@@ -43,7 +43,7 @@ export const ja: Texts = {
     age: '［必須］14歳以上です',
     termsCheck: '［必須］利用規約に同意します',
     /** 로그인 화면과 안내 화면에서 동의를 대신하는 문장. */
-    aiNotice: '続けると、利用規約と、Took AIの評価のために自分の絵をOpenAI（アメリカ）に送ることに同意したことになります。',
+    aiNotice: '続けると、利用規約と、Took AIの評価のために自分の絵と答えをOpenAI（アメリカ）に送ることに同意したことになります。',
     terms: '利用規約',
     privacy: 'プライバシーポリシー',
   },
@@ -140,6 +140,7 @@ export const ja: Texts = {
     first: '最初のお題',
     last: '最後の答え',
     kept: '最後までちゃんと伝わりました！',
+    close: 'ぴったり同じではないけど、Took AIが正解と認めました！',
     changed: '途中で別のお話になりました。',
   },
   comments: {

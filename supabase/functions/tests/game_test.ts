@@ -304,4 +304,88 @@ scenario("로그인과 잘못된 요청", async (w) => {
   await w.fails(404, user, "GET", "/nothing");
 });
 
+/** 마지막 사람이 답할 차례인 릴레이. 모두 지금 안내에 동의했다. */
+async function guessing(w: World, zone?: string) {
+  const { group, users } = await w.group(2, [], zone);
+  for (const u of users) {
+    await w.call(u, "PUT", "/me/consent", { json: { terms_version: 1, ai: true, ai_notice: 2 } });
+  }
+  await w.tick(48);
+  const [first, last] = await w.order(group, users[0]);
+  await w.play(group, first);
+  const asked: [string[], string][] = [];
+  w.ai.accepts = (answers, guess) => Promise.resolve(Boolean(asked.push([answers, guess])));
+  const result = async (answer: string) => {
+    await w.play(group, last, { answer });
+    const [round] = await w.call(last, "GET", `/groups/${group}/rounds`);
+    return [round.guessed_correctly, round.guess_close];
+  };
+  return { group, users, last, asked, result };
+}
+
+scenario(
+  "똑같지 않은 답은 툭AI에게 물어 비슷하면 정답으로 하고, 비슷해서 맞았다고 알린다",
+  async (w) => {
+    const { asked, result } = await guessing(w);
+    eq(await result(" 가시  식물 "), [true, true]);
+    eq(asked, [[["선인장"], "가시 식물"]]);
+  },
+);
+
+scenario("똑같은 답은 툭AI에게 묻지 않는다", async (w) => {
+  const { asked, result } = await guessing(w);
+  eq(await result("선인장!"), [true, false]);
+  eq(asked.length, 0);
+});
+
+for (
+  const [why, accepts] of [
+    ["아니라고 해도", () => Promise.resolve(false)],
+    ["실패해도", () => Promise.reject(new Error("timeout"))],
+  ] as const
+) {
+  scenario(`툭AI가 ${why} 릴레이는 틀린 답으로 끝난다`, async (w) => {
+    const { result } = await guessing(w);
+    w.ai.accepts = accepts;
+    eq(await result("고양이"), [false, false]);
+  });
+}
+
+const consent = (w: World, user: string, json: Record<string, unknown>) =>
+  w.call(user, "PUT", "/me/consent", { json });
+for (
+  const [why, zone, turnOff] of [
+    ["동의를 거둔 사람", undefined, (w, _, user) => consent(w, user, { ai: false })],
+    [
+      "그림만 보낸다고 알린 예전 앱을 쓰는 사람",
+      undefined,
+      (w, _, user) => consent(w, user, { ai: true }),
+    ],
+    [
+      "툭AI를 끈 그룹",
+      undefined,
+      (_, group) => sql`update groups set ai_judge = false where id = ${group}`,
+    ],
+    ["중국 본토의 그룹", "Asia/Shanghai", () => null],
+    ["홍콩의 그룹", "Asia/Hong_Kong", () => null],
+    ["마카오의 그룹", "Asia/Macau", () => null],
+  ] as [string, string | undefined, (w: World, group: string, user: string) => unknown][]
+) {
+  scenario(`${why}: 적은 답을 툭AI에게 보내지 않는다`, async (w) => {
+    const { group, last, asked, result } = await guessing(w, zone);
+    await turnOff(w, group, last);
+    eq(await result("가시 식물"), [false, false]);
+    eq(asked.length, 0);
+  });
+}
+
+scenario("자기 차례가 아닌 사람의 답은 툭AI에게 보내지 않는다", async (w) => {
+  const { group, users, last, asked } = await guessing(w);
+  const { turn_id } = (await w.current(group, last)).my_turn;
+  const other = users.find((u) => u !== last)!;
+  const headers = { "Idempotency-Key": crypto.randomUUID() };
+  await w.fails(404, other, "POST", `/turns/${turn_id}/text`, { headers, json: { text: "가시" } });
+  eq(asked.length, 0);
+});
+
 Deno.test({ name: "정리", fn: () => sql.end() });

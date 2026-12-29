@@ -549,7 +549,35 @@ scenario("안내를 보지 않은 사람이 있으면 보내지 않고, 보고 �
   eq([before.terms_agreed, before.ai_consent], [true, false]);
   for (const u of users) await draw(w, u, game);
   eq((await sql`select status from ai_jobs`)[0].status, "SKIPPED");
-  const after = await w.call(users[2], "PUT", "/me/consent", { json: { terms_version: 1, ai: true } });
+  const after = await w.call(users[2], "PUT", "/me/consent", {
+    json: { terms_version: 1, ai: true },
+  });
   eq(after.ai_consent, true);
-  eq((await sql`select ai_consent_at from profiles where id = ${users[2]}`)[0].ai_consent_at, w.now);
+  eq(
+    (await sql`select ai_consent_at from profiles where id = ${users[2]}`)[0].ai_consent_at,
+    w.now,
+  );
 });
+
+scenario(
+  "툭AI 동의를 거둔 사람에게는 다시 묻지 않고, 그 사람이 그린 판은 보내지 않는다",
+  async (w) => {
+    const { users, game } = await opened(w, "BATTLE", 3);
+    const consent = async (json: Record<string, unknown>) => {
+      const me = await w.call(users[2], "PUT", "/me/consent", { json });
+      return [me.ai_consent, me.ai_notice_due];
+    };
+    const agree = { ai: true, ai_notice: 2 };
+    await sql`update profiles set ai_consent = false, ai_consent_at = null where id = ${users[2]}`;
+    eq(await consent({ ai: false }), [false, true]); // 동의한 적이 없으면 거둔 것이 아니다.
+    eq(await consent({ ai: true }), [true, true]); // 예전 앱은 그림만 보낸다고 알렸다.
+    eq(await consent(agree), [true, false]);
+    eq(await consent({ ai: false }), [false, false]);
+    eq(await consent({ ai: false }), [false, false]);
+    eq(await consent({ terms_version: 1 }), [false, false]); // 약관에만 다시 동의해도 그대로다.
+    for (const u of users) await draw(w, u, game);
+    const [job] = await sql`select status, last_error from ai_jobs`;
+    eq([job.status, job.last_error], ["SKIPPED", "NO_CONSENT"]);
+    eq(await consent(agree), [true, false]);
+  },
+);

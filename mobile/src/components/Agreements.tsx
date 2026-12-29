@@ -27,9 +27,9 @@ export function Check({ on, label, onPress, disabled = false }: { on: boolean; l
   );
 }
 
-const Link = ({ label, onPress }: { label: string; onPress: () => void }) => (
+const Link = ({ label, onPress, small }: { label: string; onPress: () => void; small: boolean }) => (
   <Pressable accessibilityRole="link" hitSlop={10} onPress={onPress}>
-    <Text style={styles.link}>{label}</Text>
+    <Text style={[styles.link, small && styles.small]}>{label}</Text>
   </Pressable>
 );
 
@@ -40,10 +40,10 @@ export interface Agreed {
 export const NOTHING_AGREED: Agreed = { adult: false, terms: false };
 export const canJoin = (agreed: Agreed) => agreed.adult && agreed.terms;
 
-export const LegalLinks = () => (
+export const LegalLinks = ({ small = false }: { small?: boolean }) => (
   <View style={styles.links}>
-    <Link label={t.join.terms} onPress={openTerms} />
-    <Link label={t.join.privacy} onPress={openPrivacy} />
+    <Link label={t.join.terms} onPress={openTerms} small={small} />
+    <Link label={t.join.privacy} onPress={openPrivacy} small={small} />
   </View>
 );
 
@@ -60,10 +60,14 @@ export function Agreements({ value, onChange }: { value: Agreed; onChange: (valu
 }
 
 /**
- * 그림을 툭AI(OpenAI)로 보낸다고 알리는 문장. 로그인 화면에 있고, 이미 로그인한 사람은 약관 화면에서 본다.
+ * 그림과 적은 답을 툭AI(OpenAI)로 보낸다고 알리는 문장. 로그인 화면에 있고, 이미 로그인한 사람은 약관 화면에서 본다.
  * 이 문장을 보고 계속한 사람만 서버에 ai를 켠다. 서버는 모두 켜진 판만 OpenAI로 보낸다.
  */
-export const AiNotice = () => <Text style={styles.notice}>{t.join.aiNotice}</Text>;
+export const AiNotice = ({ small = false }: { small?: boolean }) => (
+  <Text style={[styles.notice, small && styles.small]}>{t.join.aiNotice}</Text>
+);
+/** 이 안내를 보고 동의했다는 기록. 보내는 것이 늘어 문장이 바뀌면 서버의 AI_NOTICE_VERSION과 함께 올린다. */
+export const AI_AGREED = { ai: true, ai_notice: 2 } as const;
 
 const styles = StyleSheet.create({
   check: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
@@ -72,4 +76,5 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 8, paddingVertical: 4 },
   link: { fontFamily: HAND, letterSpacing: -0.8, fontSize: 17, color: SOFT, textDecorationLine: 'underline' },
   notice: { fontFamily: HAND, letterSpacing: -0.7, fontSize: 18, lineHeight: 26, color: INK, textAlign: 'center' },
+  small: { letterSpacing: -0.5, fontSize: 14, lineHeight: 20 },
 });

@@ -37,7 +37,8 @@ export async function deleteAccount(
     const [profile] = await tx<{ avatar_id: string | null }[]>`
       with before as (select id, avatar_id from profiles where id = ${userId} for update)
       update profiles p set nickname = ${GONE_NAME.ko}, avatar_id = null, terms_version = null,
-        terms_agreed_at = null, ai_consent = false, ai_consent_at = null, language = 'ko',
+        terms_agreed_at = null, ai_consent = false, ai_consent_at = null,
+        ai_withdrawn_at = null, ai_notice_version = 1, language = 'ko',
         deleted_at = coalesce(p.deleted_at, ${now})
       from before where p.id = before.id returning before.avatar_id`;
     // 닉네임을 정하기 전에 지울 수도 있다. 로그인 계정을 지울 때까지 기록해 둔다.

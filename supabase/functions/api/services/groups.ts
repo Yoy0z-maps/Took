@@ -11,6 +11,8 @@ import { currentRound, dropParticipant, scheduleNext } from "./rounds.ts";
 
 /** 약관이나 개인정보처리방침이 바뀌어 다시 동의를 받아야 할 때 올린다. */
 const TERMS_VERSION = 1;
+/** 툭AI 안내에 보내는 것이 늘면 올린다. 2부터 그림과 함께 적은 답도 보낸다고 알린다. */
+export const AI_NOTICE_VERSION = 2;
 
 export function cleanName(value: unknown, limit: number, message: Texts): string {
   const name = typeof value === "string" ? collapse(value) : "";
@@ -32,12 +34,13 @@ export async function saveLanguage(db: Db, userId: string, language: Language | 
     update profiles set language = ${language} where id = ${userId} and language <> ${language}`;
 }
 
-/** 약관에 동의한다. 툭AI에게 그림을 보내는 것은 선택이고 언제든 바꿀 수 있다. */
+/** 약관에 동의한다. 툭AI 동의를 거두면 거둔 시각을 남겨, 아직 묻지 않은 사람과 구별한다. */
 export async function saveConsent(
   db: Db,
   userId: string,
   terms: unknown,
   ai: unknown,
+  notice: unknown,
   now: Date,
 ) {
   await requireProfile(db, userId);
@@ -48,9 +51,18 @@ export async function saveConsent(
       where id = ${userId}`;
   }
   if (ai !== undefined) {
-    if (typeof ai !== "boolean") throw invalid(ERRORS.BAD_REQUEST);
+    // 예전 앱은 안내의 번호를 보내지 않는다. 그림만 보낸다고 알린 안내다.
+    const seen = notice ?? 1;
+    if (typeof ai !== "boolean" || !Number.isInteger(seen)) throw invalid(ERRORS.BAD_REQUEST);
     await db`
-      update profiles set ai_consent = ${ai}, ai_consent_at = ${now} where id = ${userId}`;
+      update profiles set ai_consent = ${ai}, ai_consent_at = ${now},
+        ai_notice_version = case when ${ai} then least(${seen as number}::int, ${AI_NOTICE_VERSION}::int)
+          else ai_notice_version end,
+        ai_withdrawn_at = case
+          when ${ai} then null
+          when ai_consent then ${now}::timestamptz
+          else ai_withdrawn_at end
+      where id = ${userId}`;
   }
 }
 
@@ -58,6 +70,8 @@ export async function saveConsent(
 export async function myAccount(db: Db, userId: string) {
   const [row] = await db`
     select id as user_id, nickname, avatar_id, ai_consent,
+      ai_withdrawn_at is null and (not ai_consent or ai_notice_version < ${AI_NOTICE_VERSION})
+        as ai_notice_due,
       terms_version is not distinct from ${TERMS_VERSION} as terms_agreed
     from profiles where id = ${userId} and deleted_at is null`;
   if (!row) throw notFound();

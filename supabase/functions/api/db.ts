@@ -37,6 +37,7 @@ export interface Round {
   opened_at: Date;
   closed_at: Date | null;
   guessed_correctly: boolean | null;
+  guess_close: boolean;
 }
 export interface Turn {
   id: string;

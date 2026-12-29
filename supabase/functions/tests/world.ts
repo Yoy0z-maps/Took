@@ -41,6 +41,7 @@ export async function prepareDatabase(): Promise<Sql> {
       "20261230000000_games",
       "20261230000300_account_deletion",
       "20261231000000_languages",
+      "20261231000200_ai_consent_and_close_guess",
     ]
   ) {
     const file = new URL(`../../migrations/${name}.sql`, import.meta.url);
@@ -128,6 +129,7 @@ export class World {
     localize: (_, language, concepts) =>
       Promise.resolve(concepts.map((c) => version(`${c.keyword} ${language.at(-1)}`, c.liar_hint))),
     reviewVersions: (_, __, versions) => Promise.resolve(versions.map(() => null)),
+    accepts: () => Promise.resolve(false),
     pick: (_, images) =>
       Promise.resolve({ candidate: images[0].candidate, comments: everyLanguage("멋져!") }),
     rate: () => Promise.resolve({ score: 77, comments: everyLanguage("귀여워!") }),
@@ -178,6 +180,7 @@ export class World {
         guess: (...a) => this.ai.guess(...a),
         localize: (...a) => this.ai.localize(...a),
         reviewVersions: (...a) => this.ai.reviewVersions(...a),
+        accepts: (...a) => this.ai.accepts(...a),
         pick: (...a) => this.ai.pick(...a),
         rate: (...a) => this.ai.rate(...a),
       },

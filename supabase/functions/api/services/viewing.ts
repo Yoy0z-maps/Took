@@ -185,6 +185,7 @@ const summary = (r: Round, language: Language) => ({
   prompt_seq: r.prompt_seq,
   prompt: promptOf(r, language),
   guessed_correctly: r.guessed_correctly,
+  guess_close: r.guess_close,
   closed_at: r.closed_at,
 });
 

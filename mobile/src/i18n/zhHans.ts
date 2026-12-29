@@ -43,7 +43,7 @@ export const zhHans: Texts = {
     age: '［必选］我已满14周岁',
     termsCheck: '［必选］我同意使用条款',
     /** 로그인 화면과 안내 화면에서 동의를 대신하는 문장. */
-    aiNotice: '继续即表示你同意使用条款，并同意将你的画发送给 OpenAI（美国），供 Took AI 点评。',
+    aiNotice: '继续即表示你同意使用条款，并同意将你的画和猜的答案发送给 OpenAI（美国），供 Took AI 评判。',
     terms: '使用条款',
     privacy: '隐私政策',
   },
@@ -140,6 +140,7 @@ export const zhHans: Texts = {
     first: '最初的题目',
     last: '最后的答案',
     kept: '一路传到了最后！',
+    close: '虽然不是一字不差，但 Took AI 算你们答对了！',
     changed: '传着传着就变成了别的。',
   },
   comments: {
