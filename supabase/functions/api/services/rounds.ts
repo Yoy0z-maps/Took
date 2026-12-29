@@ -3,6 +3,7 @@ import { assignOrder, MIN_MEMBERS, planRoles } from "../domain/relay.ts";
 import { nextOpening } from "../domain/schedule.ts";
 import type { Content } from "../domain/types.ts";
 import { conflict } from "../errors.ts";
+import { ERRORS, type Language, PUSH, type Texts } from "../i18n.ts";
 import { activeMemberIds, lockGroup, requireMember } from "./access.ts";
 
 export async function currentRound(db: Db, groupId: string): Promise<Round | null> {
@@ -20,16 +21,18 @@ export async function getSubmission(db: Db, turnId: string): Promise<Submission 
 }
 
 /** 보낼 푸시를 게임 진행과 같은 트랜잭션에 쌓는다. 본문에 제시어나 답을 넣지 않는다.
- * turn_id가 있으면 보내기 직전에 아직 그 차례인지 확인한다. */
+ * 받는 사람의 언어로 쓴다. turn_id가 있으면 보내기 직전에 아직 그 차례인지 확인한다. */
 export async function notify(
   db: Db,
-  push: { key: string; kind: string; to: string; body: string; data: Record<string, string> },
+  push: { key: string; kind: string; to: string; body: Texts; data: Record<string, string> },
   now: Date,
 ) {
+  const [{ language }] = await db<{ language: Language }[]>`
+    select language from profiles where id = ${push.to}`;
   await db`
     insert into notification_outbox (event_key, kind, recipient_id, payload, created_at, next_attempt_at)
     values (${push.key}, ${push.kind}, ${push.to},
-      ${db.json({ body: push.body, ...push.data })}, ${now}, ${now})`;
+      ${db.json({ body: push.body[language], ...push.data })}, ${now}, ${now})`;
 }
 
 /** 다른 라운드에서 이 제시어를 직접 봤거나 결과가 공개된 사람. */
@@ -58,8 +61,9 @@ export async function openRoundIfDue(
   const order = assignOrder(members, known, random);
   const roles = planRoles(order.length, "PROMPT")!;
   const [round] = await db<Round[]>`
-    insert into rounds (group_id, prompt_seq, prompt_text, aliases, status, opened_at)
+    insert into rounds (group_id, prompt_seq, prompt_text, aliases, versions, status, opened_at)
     values (${groupId}, ${group.next_prompt_seq}, ${prompt.text}, ${prompt.aliases},
+      ${db.json(prompt.versions as never)},
       'IN_PROGRESS', ${now})
     returning *`;
   const turns = order.map((user_id, i) => ({
@@ -90,7 +94,7 @@ export async function activateNext(db: Db, round: Round, now: Date) {
     key: `turn:${turn.id}`,
     kind: "YOUR_TURN",
     to: turn.user_id,
-    body: "지금 네 차례야! 친구에게 재미를 툭!",
+    body: PUSH.YOUR_TURN,
     data: { group_id: round.group_id, turn_id: turn.id },
   }, start);
 }
@@ -98,8 +102,10 @@ export async function activateNext(db: Db, round: Round, now: Date) {
 /** 2명 이상이면 다음 날로 예약하고, 모자라면 예약을 지운다. */
 export async function scheduleNext(db: Db, groupId: string, now: Date) {
   const enough = (await activeMemberIds(db, groupId)).length >= MIN_MEMBERS;
+  const [{ time_zone }] = await db<Group[]>`select time_zone from groups where id = ${groupId}`;
   await db`
-    update groups set next_open_at = ${enough ? nextOpening(now) : null} where id = ${groupId}`;
+    update groups set next_open_at = ${enough ? nextOpening(now, time_zone) : null}
+    where id = ${groupId}`;
 }
 
 export async function completeRound(db: Db, round: Round, correct: boolean, now: Date) {
@@ -114,7 +120,7 @@ export async function completeRound(db: Db, round: Round, correct: boolean, now:
       key: `done:${round.id}:${userId}`,
       kind: "ROUND_COMPLETED",
       to: userId,
-      body: "릴레이가 완성됐어! 어떻게 바뀌었을까?",
+      body: PUSH.ROUND_COMPLETED,
       data: { group_id: round.group_id },
     }, now);
   }
@@ -176,13 +182,13 @@ export async function sitOut(
   groupId: string,
   now: Date,
 ): Promise<Date | null> {
-  await lockGroup(db, groupId);
+  const group = await lockGroup(db, groupId);
   await requireMember(db, groupId, userId);
   const round = await currentRound(db, groupId);
   const turns = round ? await turnsOf(db, round.id) : [];
   const mine = turns.find((t) => t.user_id === userId);
   if (!round || !mine || !isLeft(mine)) {
-    throw conflict("NOTHING_TO_SKIP", "지금은 불참할 차례가 없어요.");
+    throw conflict("NOTHING_TO_SKIP", ERRORS.NO_TURN_TO_SKIP);
   }
   if (mine.rest_until && mine.rest_until > now) return mine.rest_until;
   const next = await planWithout(db, turns, mine);
@@ -191,7 +197,7 @@ export async function sitOut(
     await applyPlan(db, round, next, now);
     return null;
   }
-  const until = nextOpening(now);
+  const until = nextOpening(now, group.time_zone);
   await db`update turns set rest_until = ${until} where id = ${mine.id}`;
   if (mine.status === "ACTIVE") {
     await db`update turns set activated_at = ${until} where id = ${mine.id}`;
@@ -199,7 +205,7 @@ export async function sitOut(
       key: `rested:${mine.id}:${until.toISOString()}`,
       kind: "YOUR_TURN",
       to: userId,
-      body: "푹 쉬었어? 다시 네 차례야!",
+      body: PUSH.RESTED,
       data: { group_id: groupId, turn_id: mine.id },
     }, until);
   }

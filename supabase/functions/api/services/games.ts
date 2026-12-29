@@ -2,18 +2,20 @@
 import type { Db, Group, Sql } from "../db.ts";
 import type { Drawing } from "../domain/drawing.ts";
 import {
+  aiAvailable,
   deadlines,
   drawMsLeft,
   liarCaught,
   type Mode,
-  MODE_NAME,
   MODES,
   type Stroke,
   submitBy,
   turnDeadline,
 } from "../domain/games.ts";
 import { assignOrder } from "../domain/relay.ts";
+import type { Versions } from "../domain/versions.ts";
 import { conflict, invalid, notFound } from "../errors.ts";
+import { ERRORS, fill, join, MODE_NAMES, PUSH } from "../i18n.ts";
 import { sha256 } from "../hash.ts";
 import type { DrawingStore } from "../storage.ts";
 import { activeMemberIds, lockGroup, requireMember } from "./access.ts";
@@ -28,6 +30,7 @@ export interface Session {
   category: string;
   keyword: string;
   liar_hint: string | null;
+  versions: Versions;
   ai_judge: boolean;
   status: "OPEN" | "VOTING" | "COMPLETED" | "INCOMPLETE";
   opened_at: Date;
@@ -89,7 +92,7 @@ export async function setGames(
   await requireOwner(db, group, userId);
   if (
     !Array.isArray(games) || !games.every((g) => MODES.includes(g)) || typeof aiJudge !== "boolean"
-  ) throw invalid("게임 설정이 올바르지 않아요.");
+  ) throw invalid(ERRORS.BAD_GAME_SETTINGS);
   await db`
     update groups set games = ${MODES.filter((m) => games.includes(m))}, ai_judge = ${aiJudge}
     where id = ${groupId}`;
@@ -106,12 +109,14 @@ export async function openGames(db: Db, groupId: string, now: Date, random: () =
   for (const mode of MODES) {
     const day = due.find((d) => d.mode === mode)?.round_date;
     if (!day) continue;
-    const { submit, vote } = deadlines(mode, day);
+    const { submit, vote } = deadlines(mode, day, group.time_zone);
     const [session] = await db<{ id: string }[]>`
       insert into game_sessions (group_id, mode, round_date, prompt_id, category, keyword,
-        liar_hint, ai_judge, opened_at, submit_deadline, vote_deadline)
-      select ${groupId}, ${mode}, ${day}, id, category, keyword, liar_hint,
-        ${group.ai_judge && mode !== "LIAR"}, ${now}, ${submit}, ${vote}
+        liar_hint, versions, ai_judge, opened_at, submit_deadline, vote_deadline)
+      select ${groupId}, ${mode}, ${day}, id, category, keyword, liar_hint, versions,
+        ${
+      group.ai_judge && mode !== "LIAR" && aiAvailable(group.time_zone)
+    }, ${now}, ${submit}, ${vote}
       from unused_game_prompts(${groupId}, ${mode}, ${now}) order by random() limit 1
       returning id`;
     if (!session) continue;
@@ -130,13 +135,13 @@ export async function openGames(db: Db, groupId: string, now: Date, random: () =
     if (mode === "CHALLENGE") await nextTurn(db, await getSession(db, session.id), now);
   }
   if (opened.length) {
-    const names = opened.map((m) => MODE_NAME[m]).join(", ");
+    const games = join(opened.map((m) => MODE_NAMES[m]));
     for (const userId of members) {
       await notify(db, {
         key: `games:${groupId}:${opened.join("+")}:${due[0].round_date}:${userId}`,
         kind: "GAMES_OPENED",
         to: userId,
-        body: `오늘의 ${names} 시작! 잠깐 그리고 가.`,
+        body: fill(PUSH.GAMES_OPENED, { games }),
         data: { group_id: groupId },
       }, now);
     }
@@ -157,7 +162,7 @@ async function nextTurn(db: Db, session: Session, now: Date): Promise<boolean> {
     key: `game-turn:${player.id}`,
     kind: "GAME_TURN",
     to: player.user_id,
-    body: "4초 챌린지, 네 차례야! 딱 4초만 그려 줘.",
+    body: PUSH.GAME_TURN,
     data: { group_id: session.group_id, player_id: player.id },
   }, now);
   return true;
@@ -202,9 +207,7 @@ async function finishDrawing(db: Db, session: Session, players: Player[], now: D
       key: `game-vote:${player.id}`,
       kind: "GAME_VOTE",
       to: player.user_id,
-      body: session.mode === "LIAR"
-        ? "그림이 다 모였어. 라이어는 누구일까?"
-        : "그림이 다 모였어! 제일 마음에 드는 그림을 골라 줘.",
+      body: session.mode === "LIAR" ? PUSH.VOTE_LIAR : PUSH.VOTE_BATTLE,
       data: { group_id: session.group_id, session_id: session.id },
     }, now);
   }
@@ -267,17 +270,12 @@ async function close(
       closed_at = ${now}, liar_caught = ${caught}
     where id = ${session.id}`;
   if (!completed) return;
-  const body = {
-    BATTLE: "오늘의 그림 대결 결과가 나왔어!",
-    CHALLENGE: "4초씩 그린 우리 그림이 완성됐어!",
-    LIAR: "라이어의 정체가 밝혀졌어!",
-  }[session.mode];
   for (const userId of await activeMemberIds(db, session.group_id)) {
     await notify(db, {
       key: `game-done:${session.id}:${userId}`,
       kind: "GAME_CLOSED",
       to: userId,
-      body,
+      body: PUSH[`CLOSED_${session.mode}`],
       data: { group_id: session.group_id },
     }, now);
   }
@@ -291,17 +289,17 @@ async function lockMine(db: Db, userId: string, sessionId: string) {
   await requireMember(db, group_id, userId);
   const session = await getSession(db, sessionId);
   const player = (await playersOf(db, sessionId)).find((p) => p.user_id === userId);
-  if (!player) throw conflict("NOT_A_PLAYER", "이번 게임은 구경하고 다음부터 함께해요.");
+  if (!player) throw conflict("NOT_A_PLAYER", ERRORS.NOT_A_PLAYER);
   return { session, player };
 }
 
 function requireActive(session: Session, player: Player, now: Date) {
-  if (player.status === "SUBMITTED") throw conflict("ALREADY_SUBMITTED", "이미 그림을 냈어요.");
+  if (player.status === "SUBMITTED") throw conflict("ALREADY_SUBMITTED", ERRORS.DRAWING_SUBMITTED);
   const until = player.submit_by ?? player.turn_deadline ?? session.submit_deadline;
   if (player.status === "SKIPPED" || session.status !== "OPEN" || until <= now) {
-    throw conflict("TIME_OVER", "그릴 수 있는 시간이 지났어요.");
+    throw conflict("TIME_OVER", ERRORS.TIME_OVER);
   }
-  if (player.status === "WAITING") throw conflict("TURN_NOT_ACTIVE", "아직 내 차례가 아니에요.");
+  if (player.status === "WAITING") throw conflict("TURN_NOT_ACTIVE", ERRORS.NOT_YOUR_TURN_YET);
 }
 
 /** 한 번뿐인 그리기를 시작한다. 다시 부르면 처음 시작한 시각에서 남은 시간을 돌려준다. */
@@ -332,9 +330,9 @@ export async function submitGame(
     select * from game_submissions where player_id = ${player.id}`;
   if (previous?.content_hash === hash) return; // 같은 그림을 다시 보냈다.
   requireActive(session, player, now);
-  if (!player.started_at) throw conflict("NOT_STARTED", "시작 버튼을 먼저 눌러 주세요.");
+  if (!player.started_at) throw conflict("NOT_STARTED", ERRORS.NOT_STARTED);
   if ((session.mode === "CHALLENGE") !== (strokes !== null)) {
-    throw invalid("그림 형식이 올바르지 않아요.");
+    throw invalid(ERRORS.BAD_STROKES);
   }
   // 파일 이름에도 작성자를 알 수 있는 값을 넣지 않는다.
   const id = crypto.randomUUID();
@@ -353,7 +351,7 @@ export async function skip(db: Db, userId: string, sessionId: string, now: Date)
   const { session, player } = await lockMine(db, userId, sessionId);
   if (player.status === "SKIPPED") return;
   if (session.status !== "OPEN" || player.status === "SUBMITTED") {
-    throw conflict("NOTHING_TO_SKIP", "지금은 쉴 수 없어요.");
+    throw conflict("NOTHING_TO_SKIP", ERRORS.CANNOT_REST);
   }
   await db`update game_players set status = 'SKIPPED' where id = ${player.id}`;
   await advance(db, sessionId, now);
@@ -370,17 +368,17 @@ export async function vote(
   const [previous] = await db<{ submission_id: string }[]>`
     select submission_id from game_votes where voter_id = ${player.id}`;
   if (previous?.submission_id === candidate) return;
-  if (previous) throw conflict("ALREADY_VOTED", "이미 투표했어요.");
+  if (previous) throw conflict("ALREADY_VOTED", ERRORS.ALREADY_VOTED);
   if (session.status !== "VOTING" || session.vote_deadline! <= now) {
-    throw conflict("VOTING_CLOSED", "지금은 투표할 수 없어요.");
+    throw conflict("VOTING_CLOSED", ERRORS.VOTING_CLOSED);
   }
   if (player.status !== "SUBMITTED") {
-    throw conflict("VOTER_NOT_ELIGIBLE", "그림을 낸 사람만 투표할 수 있어요.");
+    throw conflict("VOTER_NOT_ELIGIBLE", ERRORS.VOTER_NOT_ELIGIBLE);
   }
   const chosen = (await submissionsOf(db, sessionId)).find((s) => s.id === candidate);
   if (!chosen) throw notFound();
   if (chosen.player_id === player.id) {
-    throw conflict("CANNOT_VOTE_SELF", "내 그림에는 투표할 수 없어요.");
+    throw conflict("CANNOT_VOTE_SELF", ERRORS.CANNOT_VOTE_SELF);
   }
   await db`
     insert into game_votes (session_id, voter_id, submission_id, created_at)

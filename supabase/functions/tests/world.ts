@@ -5,6 +5,9 @@ import { createApp } from "../api/app.ts";
 import { connect, type Sql } from "../api/db.ts";
 import type { PushMessage, PushOutcome } from "../api/expoPush.ts";
 import type { GameAi } from "../api/gameAi.ts";
+import type { Version } from "../api/domain/versions.ts";
+import type { Mode } from "../api/domain/games.ts";
+import { type Language, LANGUAGES, TRANSLATED } from "../api/i18n.ts";
 import type { Candidate } from "../api/services/prompts.ts";
 
 const ADMIN = Deno.env.get("TEST_DB_ADMIN") ??
@@ -37,6 +40,7 @@ export async function prepareDatabase(): Promise<Sql> {
       "20261229000600_avatars",
       "20261230000000_games",
       "20261230000300_account_deletion",
+      "20261231000000_languages",
     ]
   ) {
     const file = new URL(`../../migrations/${name}.sql`, import.meta.url);
@@ -58,6 +62,31 @@ export function drawing(blank = false, size = 200, extraNoise = false): Uint8Arr
   return encode({ width: size, height: size, data, channels: 4, depth: 8 });
 }
 
+export const HINT = "주로 집에서 쓰고, 물건을 넣거나 꺼내는 데 활용된다.";
+
+/** 게임 제시어. languages를 주면 그 언어로 승인된 것, PENDING이면 모든 언어로 다 써서 검수를 기다리는 것이다. */
+export async function addGamePrompts(
+  sql: Sql,
+  mode: Mode,
+  count = 3,
+  status = "READY",
+  languages: Language[] = [],
+) {
+  const all = (i: number, of: readonly Language[]) =>
+    sql.json(Object.fromEntries(
+      of.map((l) => [l, version(`secret${i} ${l}`, mode === "LIAR" ? `hint ${l}` : null)]),
+    ) as never);
+  for (let i = 0; i < count; i++) {
+    await sql`
+      insert into game_prompts (mode, category, keyword, liar_hint, difficulty, hint_difficulty,
+        status, model, prompt_version, job_key, created_at, versions, drafts)
+      values (${mode}, '가전제품', ${`비밀낱말${i}`}, ${mode === "LIAR" ? HINT : null}, 'EASY',
+        ${mode === "LIAR" ? "MEDIUM" : null}, ${status}, 'test', 1, 'seed',
+        '2026-12-28T00:00:00Z', ${all(i, languages)},
+        ${all(i, status === "PENDING" ? TRANSLATED : [])})`;
+  }
+}
+
 // deno-lint-ignore no-explicit-any
 type Json = any;
 interface Options {
@@ -67,7 +96,20 @@ interface Options {
   headers?: Record<string, string>;
 }
 
+/** 한국어면 그대로, 다른 언어면 언어 이름을 붙인 코멘트 */
+export const everyLanguage = (text: string) =>
+  Object.fromEntries(LANGUAGES.map((l) => [l, l === "ko" ? text : `${text} ${l}`]));
+export const version = (keyword: string, liar_hint: string | null = null): Version => ({
+  category: "분류",
+  keyword,
+  aliases: [],
+  liar_hint,
+  note: "직역",
+});
+
 export class World {
+  /** 앱의 언어를 보내는 사람. 없으면 언어를 보내지 않는 예전 앱이다. */
+  languages = new Map<string, Language>();
   now = new Date("2026-12-28T12:00:00+09:00");
   names = new Map<string, string>();
   files = new Map<string, Uint8Array>();
@@ -83,8 +125,12 @@ export class World {
     write: () => Promise.resolve([]),
     review: (_, prompts) => Promise.resolve(prompts.map(() => null)),
     guess: (hints) => Promise.resolve(hints.map(() => null)),
-    pick: (_, images) => Promise.resolve({ candidate: images[0].candidate, comment: "멋져!" }),
-    rate: () => Promise.resolve({ score: 77, comment: "귀여워!" }),
+    localize: (_, language, concepts) =>
+      Promise.resolve(concepts.map((c) => version(`${c.keyword} ${language.at(-1)}`, c.liar_hint))),
+    reviewVersions: (_, __, versions) => Promise.resolve(versions.map(() => null)),
+    pick: (_, images) =>
+      Promise.resolve({ candidate: images[0].candidate, comments: everyLanguage("멋져!") }),
+    rate: () => Promise.resolve({ score: 77, comments: everyLanguage("귀여워!") }),
   };
   /** 디스코드로 보낸 메시지 */
   discord: Json[] = [];
@@ -130,6 +176,8 @@ export class World {
         write: (...a) => this.ai.write(...a),
         review: (...a) => this.ai.review(...a),
         guess: (...a) => this.ai.guess(...a),
+        localize: (...a) => this.ai.localize(...a),
+        reviewVersions: (...a) => this.ai.reviewVersions(...a),
         pick: (...a) => this.ai.pick(...a),
         rate: (...a) => this.ai.rate(...a),
       },
@@ -159,6 +207,7 @@ export class World {
 
   request(user: string, method: string, path: string, o: Options = {}): Promise<Response> {
     const headers = new Headers({ Authorization: `Bearer ${user}`, ...o.headers });
+    if (this.languages.has(user)) headers.set("X-Took-Language", this.languages.get(user)!);
     if (o.json) headers.set("Content-Type", "application/json");
     const body = o.form ?? (o.json ? JSON.stringify(o.json) : undefined);
     return Promise.resolve(
@@ -179,20 +228,25 @@ export class World {
     return (await this.call(user, method, path, { ...o, expect })).error.code as string;
   }
 
-  async user(name: string): Promise<string> {
+  async user(name: string, language?: Language): Promise<string> {
     const user = crypto.randomUUID();
+    if (language) this.languages.set(user, language);
     await this.sql`insert into auth.users values (${user})`;
     this.names.set(user, name);
     await this.call(user, "PUT", "/me", { json: { nickname: name } });
     return user;
   }
 
-  async group(size: number): Promise<{ group: string; users: string[]; code: string }> {
+  async group(
+    size: number,
+    languages: Language[] = [],
+    time_zone?: string,
+  ): Promise<{ group: string; users: string[]; code: string }> {
     const users: string[] = [];
-    for (let i = 0; i < size; i++) users.push(await this.user(`친구${i}`));
+    for (let i = 0; i < size; i++) users.push(await this.user(`친구${i}`, languages[i]));
     const { id, join_code } = await this.call(users[0], "POST", "/groups", {
       expect: 201,
-      json: { name: "우리" },
+      json: { name: "우리", time_zone },
     });
     for (const u of users.slice(1)) {
       await this.call(u, "POST", "/groups/join", { json: { code: join_code } });

@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import type { Content, Difficulty, Role } from "./domain/types.ts";
+import type { Versions } from "./domain/versions.ts";
 
 export type Sql = postgres.Sql;
 /** 일반 연결과 트랜잭션 모두 받는다. */
@@ -16,6 +17,7 @@ export interface Group {
   join_code: string;
   next_prompt_seq: number;
   next_open_at: Date | null;
+  time_zone: string;
   created_at: Date;
 }
 export interface Member {
@@ -30,6 +32,7 @@ export interface Round {
   prompt_seq: number;
   prompt_text: string;
   aliases: string[];
+  versions: Versions;
   status: "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
   opened_at: Date;
   closed_at: Date | null;
@@ -61,4 +64,5 @@ export interface Prompt {
   text: string;
   difficulty: Difficulty;
   aliases: string[];
+  versions: Versions;
 }

@@ -1,7 +1,9 @@
 // 누가 무엇을 볼 수 있는가. 진행 상황, 위젯, 결과, 그림 권한을 한곳에서 정한다.
 import type { Db, Group, Round, Submission, Turn } from "../db.ts";
 import { dayCount } from "../domain/schedule.ts";
+import { promptOf, type Versions } from "../domain/versions.ts";
 import { conflict, notFound } from "../errors.ts";
+import { ERASED, ERRORS, GONE_NAME, type Language } from "../i18n.ts";
 import { getMember, requireMember } from "./access.ts";
 import { gamesToDo } from "./gameViews.ts";
 import { currentRound, getSubmission, turnsOf } from "./rounds.ts";
@@ -22,10 +24,19 @@ export interface Person {
   avatar_id: string | null;
 }
 
-export async function people(db: Db, userIds: string[]): Promise<Map<string, Person>> {
-  const rows = await db<Person[]>`
-    select id as user_id, nickname, avatar_id from profiles where id in ${db(userIds)}`;
-  return new Map(rows.map((r) => [r.user_id, r]));
+/** 탈퇴한 사람은 보는 사람의 언어로 부른다. */
+export async function people(
+  db: Db,
+  userIds: string[],
+  language: Language,
+): Promise<Map<string, Person>> {
+  const rows = await db<(Person & { gone: boolean })[]>`
+    select id as user_id, nickname, avatar_id, deleted_at is not null as gone
+    from profiles where id in ${db(userIds)}`;
+  return new Map(rows.map(({ gone, ...r }) => [
+    r.user_id,
+    gone ? { ...r, nickname: GONE_NAME[language] } : r,
+  ]));
 }
 
 async function latestDrawing(db: Db, roundId: string): Promise<Turn | null> {
@@ -51,7 +62,7 @@ export async function groupDetail(db: Db, groupId: string, now: Date) {
     join_code: group.join_code,
     current_prompt_seq: group.next_prompt_seq,
     next_open_at: group.next_open_at,
-    day: dayCount(group.created_at, now),
+    day: dayCount(group.created_at, now, group.time_zone),
     active: active ?? null,
     members: [...members],
   };
@@ -72,18 +83,24 @@ const isResting = (t: Turn, now: Date) =>
   (t.status === "WAITING" || t.status === "ACTIVE");
 
 /** 입력물과 다른 사람의 역할은 담지 않는다. 제시어는 차례에서 이미 본 사람에게만 준다. */
-export async function currentRoundView(db: Db, userId: string, groupId: string, now: Date) {
+export async function currentRoundView(
+  db: Db,
+  userId: string,
+  groupId: string,
+  now: Date,
+  language: Language,
+) {
   await requireMember(db, groupId, userId);
   const round = await currentRound(db, groupId);
   if (!round) return null;
   const turns = (await turnsOf(db, round.id)).filter((t) => t.status !== "REMOVED");
-  const who = await people(db, turns.map((t) => t.user_id));
+  const who = await people(db, turns.map((t) => t.user_id), language);
   const mine = turns.find((t) => t.user_id === userId);
   const active = turns.find((t) => t.status === "ACTIVE");
   return {
     round_id: round.id,
     prompt_seq: round.prompt_seq,
-    prompt: mine?.input_kind === "PROMPT" ? round.prompt_text : null,
+    prompt: mine?.input_kind === "PROMPT" ? promptOf(round, language) : null,
     opened_at: round.opened_at,
     steps: turns.map((t, i) => ({
       position: i + 1,
@@ -96,7 +113,7 @@ export async function currentRoundView(db: Db, userId: string, groupId: string, 
   };
 }
 
-export async function widget(db: Db, userId: string, groupId: string) {
+export async function widget(db: Db, userId: string, groupId: string, language: Language) {
   await requireMember(db, groupId, userId);
   const [group] = await db<Group[]>`select * from groups where id = ${groupId}`;
   const view = {
@@ -115,7 +132,7 @@ export async function widget(db: Db, userId: string, groupId: string) {
     if (!turn) return;
     view.drawing_url = drawingUrl(turn.id, blurred);
     view.blurred = blurred;
-    view.drawing_by = (await people(db, [turn.user_id])).get(turn.user_id)!.nickname;
+    view.drawing_by = (await people(db, [turn.user_id], language)).get(turn.user_id)!.nickname;
   };
 
   const round = await currentRound(db, groupId);
@@ -132,7 +149,8 @@ export async function widget(db: Db, userId: string, groupId: string) {
 
   const turns = await turnsOf(db, round.id);
   const active = turns.find((t) => t.status === "ACTIVE")!;
-  view.active_nickname = (await people(db, [active.user_id])).get(active.user_id)!.nickname;
+  view.active_nickname =
+    (await people(db, [active.user_id], language)).get(active.user_id)!.nickname;
   if (active.user_id !== userId) {
     const drawing = await latestDrawing(db, round.id);
     view.state = drawing ? "LATEST_DRAWING" : "WAITING";
@@ -140,7 +158,7 @@ export async function widget(db: Db, userId: string, groupId: string) {
     await show(drawing, true);
   } else if (active.input_kind === "PROMPT") {
     view.state = "PROMPT";
-    view.text = round.prompt_text;
+    view.text = promptOf(round, language);
   } else {
     view.state = "MY_TURN";
     if (active.input_kind === "TEXT") {
@@ -162,15 +180,15 @@ async function canSeeResult(db: Db, round: Round, userId: string): Promise<boole
   return Boolean(turn);
 }
 
-const summary = (r: Round) => ({
+const summary = (r: Round, language: Language) => ({
   round_id: r.id,
   prompt_seq: r.prompt_seq,
-  prompt: r.prompt_text,
+  prompt: promptOf(r, language),
   guessed_correctly: r.guessed_correctly,
   closed_at: r.closed_at,
 });
 
-export async function history(db: Db, userId: string, groupId: string) {
+export async function history(db: Db, userId: string, groupId: string, language: Language) {
   const member = await requireMember(db, groupId, userId);
   const rows = await db<(Round & { comment_count: number })[]>`
     select r.*, (select count(*)::int from comments c where c.round_id = r.id) as comment_count
@@ -178,7 +196,7 @@ export async function history(db: Db, userId: string, groupId: string) {
       and (closed_at >= ${member.joined_at} or exists (
         select 1 from turns t where t.round_id = r.id and t.user_id = ${userId}))
     order by prompt_seq desc`;
-  return rows.map((r) => ({ ...summary(r), comment_count: r.comment_count }));
+  return rows.map((r) => ({ ...summary(r, language), comment_count: r.comment_count }));
 }
 
 /** 결과를 볼 수 있는 완성된 라운드. */
@@ -187,38 +205,44 @@ export async function requireResult(db: Db, userId: string, roundId: string): Pr
   if (!round) throw notFound();
   await requireMember(db, round.group_id, userId);
   if (round.status !== "COMPLETED") {
-    throw conflict("ROUND_NOT_FINISHED", "아직 릴레이가 끝나지 않았어요.");
+    throw conflict("ROUND_NOT_FINISHED", ERRORS.ROUND_NOT_FINISHED);
   }
   if (!(await canSeeResult(db, round, userId))) throw notFound();
   return round;
 }
 
-export async function result(db: Db, userId: string, roundId: string) {
+/** 탈퇴해서 지운 기록이면 보는 사람의 언어로 알려 준다. 지운 기록은 내용의 해시를 비워 둔다. */
+function erasedText(s: Submission, language: Language): string | null {
+  if (s.content_hash) return null;
+  return ERASED[s.body === ERASED.drawing.ko ? "drawing" : "text"][language];
+}
+
+export async function result(db: Db, userId: string, roundId: string, language: Language) {
   const round = await requireResult(db, userId, roundId);
-  const steps = await db<(Submission & { nickname: string; role: Turn["role"] })[]>`
-    select s.*, p.nickname, t.role from turns t
+  const steps = await db<(Submission & { nickname: string; gone: boolean; role: Turn["role"] })[]>`
+    select s.*, p.nickname, p.deleted_at is not null as gone, t.role from turns t
     join submissions s on s.turn_id = t.id join profiles p on p.id = t.user_id
     where t.round_id = ${roundId} order by t.position`;
   return {
-    ...summary(round),
+    ...summary(round, language),
     steps: steps.map((s) => ({
-      nickname: s.nickname,
+      nickname: s.gone ? GONE_NAME[language] : s.nickname,
       role: s.role,
-      text: s.body,
+      text: erasedText(s, language) ?? s.body,
       drawing_url: s.image_key ? drawingUrl(s.turn_id) : null,
     })),
   };
 }
 
 /** 프로필 사진으로 고를 수 있는, 완성된 릴레이에서 내가 그린 그림. 진행 중인 그림은 답이 새므로 뺀다. */
-export async function myDrawings(db: Db, userId: string) {
-  const rows = await db<{ id: string; prompt_text: string }[]>`
-    select t.id, r.prompt_text from turns t
+export async function myDrawings(db: Db, userId: string, language: Language) {
+  const rows = await db<{ id: string; prompt_text: string; versions: Versions }[]>`
+    select t.id, r.prompt_text, r.versions from turns t
     join submissions s on s.turn_id = t.id join rounds r on r.id = t.round_id
     join group_members m on m.group_id = r.group_id and m.user_id = t.user_id and m.left_at is null
     where t.user_id = ${userId} and s.kind = 'DRAWING' and r.status = 'COMPLETED'
     order by r.closed_at desc limit 60`;
-  return rows.map((r) => ({ drawing_url: drawingUrl(r.id), prompt: r.prompt_text }));
+  return rows.map((r) => ({ drawing_url: drawingUrl(r.id), prompt: promptOf(r, language) }));
 }
 
 export function turnInputView(turn: Turn, text: string | null) {

@@ -1,11 +1,14 @@
 import OpenAI from "openai";
 import type { Db, Prompt } from "../db.ts";
+import { SHARED } from "../gameAi.ts";
+import { queueLocalization } from "./localize.ts";
 import { collapse, lengthOf, normalize } from "../domain/text.ts";
 import type { Difficulty } from "../domain/types.ts";
 
 const WEEKLY: Record<Difficulty, number> = { EASY: 4, NORMAL: 3 };
 
-const SYSTEM = `너는 친구들끼리 하는 그림 릴레이 게임의 한국어 제시어를 만든다.
+const SYSTEM =
+  `너는 친구들끼리 하는 그림 릴레이 게임의 제시어를 한국어로 만든다. 이 제시어는 나중에 영어, 일본어, 중국어로 다시 쓴다.
 첫 사람이 제시어를 보고 그림을 그리고, 뒷사람들이 앞 그림만 보고 짐작해서 다시 그린 뒤, 마지막 사람이 처음 제시어를 맞힌다.
 
 난이도
@@ -13,6 +16,7 @@ const SYSTEM = `너는 친구들끼리 하는 그림 릴레이 게임의 한국�
 - NORMAL: 형용사(관형형) + 명사. 예: 졸린 사자, 화난 감자
 
 좋은 제시어
+- ${SHARED}
 - 손가락으로 1~2분 안에 그릴 수 있고, 그림만 보고 떠올릴 수 있다.
 - 대학생 친구들이 웃을 만한 엉뚱함이 있되 누구나 아는 말이다.
 - 한 주 안에서 소재(동물, 음식, 사물, 장소 등)가 겹치지 않는다.
@@ -86,13 +90,15 @@ export function pickWeek(candidates: Candidate[], used: string[]): Candidate[] {
   );
 }
 
-/** 이번 주 7개를 만들어 검수 대기(PENDING)로 넣는다. */
-export async function generateWeek(db: Db, ask: AskLlm): Promise<Candidate[]> {
+/** 이번 주 7개를 만들어 검수 대기(PENDING)로 넣고, 다른 언어로 다시 쓸 일을 쌓는다. */
+export async function generateWeek(db: Db, ask: AskLlm, now: Date): Promise<Candidate[]> {
   const used = (await db<Prompt[]>`select text from prompts order by id`).map((p) => p.text);
   const week = pickWeek(await ask(used), used);
   for (const { text, difficulty, aliases } of week) {
     await db`
-      insert into prompts (text, difficulty, aliases) values (${text}, ${difficulty}, ${aliases})`;
+      insert into prompts (text, difficulty, aliases, created_at)
+      values (${text}, ${difficulty}, ${aliases}, ${now})`;
   }
+  await queueLocalization(db, now);
   return week;
 }

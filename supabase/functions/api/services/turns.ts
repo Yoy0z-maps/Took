@@ -3,13 +3,15 @@ import type { Drawing } from "../domain/drawing.ts";
 import { nudgeAvailableAt } from "../domain/nudge.ts";
 import { collapse, isCorrect, lengthOf } from "../domain/text.ts";
 import { outputOf } from "../domain/types.ts";
+import { answersOf, promptOf } from "../domain/versions.ts";
 import { conflict, invalid, notFound } from "../errors.ts";
+import { ERRORS, fill, type Language, PUSH } from "../i18n.ts";
 import { sha256 } from "../hash.ts";
 import type { DrawingStore } from "../storage.ts";
 import { lockGroup, requireMember } from "./access.ts";
 import { activateNext, completeRound, getSubmission, notify } from "./rounds.ts";
 
-const notActive = () => conflict("TURN_NOT_ACTIVE", "지금은 참여할 수 있는 차례가 아니에요.");
+const notActive = () => conflict("TURN_NOT_ACTIVE", ERRORS.TURN_NOT_ACTIVE);
 
 async function ownTurn(db: Db, userId: string, turnId: string, lock: boolean) {
   const [row] = await db<{ user_id: string; group_id: string }[]>`
@@ -25,11 +27,11 @@ async function ownTurn(db: Db, userId: string, turnId: string, lock: boolean) {
 }
 
 /** 활성 차례의 입력. 그림이면 text가 null이다. */
-export async function getInput(db: Db, userId: string, turnId: string) {
+export async function getInput(db: Db, userId: string, turnId: string, language: Language) {
   const { turn, round } = await ownTurn(db, userId, turnId, false);
   if (turn.status !== "ACTIVE") throw notActive();
   const text = turn.input_kind === "PROMPT"
-    ? round.prompt_text
+    ? promptOf(round, language)
     : (await getSubmission(db, turn.input_turn_id!))!.body;
   return { turn, text };
 }
@@ -51,16 +53,16 @@ export async function submit(
   const previous = await getSubmission(db, turnId);
   if (previous) {
     if (previous.idempotency_key !== idempotencyKey) {
-      throw conflict("ALREADY_SUBMITTED", "이미 제출한 차례예요.");
+      throw conflict("ALREADY_SUBMITTED", ERRORS.TURN_SUBMITTED);
     }
     if (previous.content_hash !== hash) {
-      throw conflict("IDEMPOTENCY_CONFLICT", "같은 요청 키로 다른 내용을 보냈어요.");
+      throw conflict("IDEMPOTENCY_CONFLICT", ERRORS.IDEMPOTENCY_CONFLICT);
     }
     return { roundId: round.id, status: round.status };
   }
   if (turn.status !== "ACTIVE" || round.status !== "IN_PROGRESS") throw notActive();
   if ((drawing !== null) !== (outputOf(turn.role) === "DRAWING")) {
-    throw conflict("ROLE_MISMATCH", "역할이 바뀌었어요. 화면을 새로 고쳐 주세요.");
+    throw conflict("ROLE_MISMATCH", ERRORS.ROLE_MISMATCH);
   }
 
   let imageKey: string | null = null;
@@ -71,7 +73,7 @@ export async function submit(
       store.put(`${imageKey}.blurred.png`, drawing.blurred),
     ]);
   } else {
-    if (!text || lengthOf(text) > 40) throw invalid("1~40자로 적어 주세요.");
+    if (!text || lengthOf(text) > 40) throw invalid(fill(ERRORS.TEXT_LENGTH, { max: 40 }));
   }
   await db`
     insert into submissions
@@ -83,7 +85,12 @@ export async function submit(
     await activateNext(db, round, now);
     return { roundId: round.id, status: "IN_PROGRESS" };
   }
-  await completeRound(db, round, isCorrect(text!, round.prompt_text, round.aliases), now);
+  await completeRound(
+    db,
+    round,
+    isCorrect(text!, answersOf(round.prompt_text, round.aliases, round.versions)),
+    now,
+  );
   return { roundId: round.id, status: "COMPLETED" };
 }
 
@@ -102,10 +109,10 @@ export async function nudge(db: Db, senderId: string, groupId: string, now: Date
   const [turn] = await db<Turn[]>`
     select t.* from turns t join rounds r on r.id = t.round_id
     where r.group_id = ${groupId} and r.status = 'IN_PROGRESS' and t.status = 'ACTIVE'`;
-  if (!turn) throw conflict("NO_ACTIVE_TURN", "지금은 찌를 사람이 없어요.");
-  if (turn.user_id === senderId) throw conflict("CANNOT_NUDGE_SELF", "지금은 내 차례예요!");
+  if (!turn) throw conflict("NO_ACTIVE_TURN", ERRORS.NO_ACTIVE_TURN);
+  if (turn.user_id === senderId) throw conflict("CANNOT_NUDGE_SELF", ERRORS.CANNOT_NUDGE_SELF);
   if (now < (await nudgeableAt(db, senderId, turn))) {
-    throw conflict("NUDGE_TOO_SOON", "조금 더 기다렸다가 찔러 주세요.");
+    throw conflict("NUDGE_TOO_SOON", ERRORS.NUDGE_TOO_SOON);
   }
   const [{ id }] = await db<{ id: string }[]>`
     insert into nudges (turn_id, sender_id, created_at) values (${turn.id}, ${senderId}, ${now})
@@ -116,7 +123,7 @@ export async function nudge(db: Db, senderId: string, groupId: string, now: Date
     key: `nudge:${id}`,
     kind: "NUDGE",
     to: turn.user_id,
-    body: `툭! ${sender.nickname}님이 기다리고 있어. 네 차례야!`,
+    body: fill(PUSH.NUDGE, { name: sender.nickname }),
     data: { group_id: groupId, turn_id: turn.id, sender_id: senderId },
   }, now);
   return nudgeAvailableAt(turn.activated_at!, now);

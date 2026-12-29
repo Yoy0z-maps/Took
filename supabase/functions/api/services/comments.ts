@@ -2,6 +2,7 @@
 import type { Db } from "../db.ts";
 import { collapse, lengthOf } from "../domain/text.ts";
 import { conflict, invalid, notFound } from "../errors.ts";
+import { ERRORS, fill } from "../i18n.ts";
 import { requireResult } from "./viewing.ts";
 
 const MAX_LENGTH = 200;
@@ -27,10 +28,12 @@ export async function addComment(
 ) {
   await requireResult(db, userId, roundId);
   const body = typeof value === "string" ? collapse(value) : "";
-  if (!body || lengthOf(body) > MAX_LENGTH) throw invalid(`1~${MAX_LENGTH}자로 적어 주세요.`);
+  if (!body || lengthOf(body) > MAX_LENGTH) {
+    throw invalid(fill(ERRORS.TEXT_LENGTH, { max: MAX_LENGTH }));
+  }
   const [{ count }] = await db<{ count: number }[]>`
     select count(*)::int as count from comments where round_id = ${roundId}`;
-  if (count >= MAX_PER_ROUND) throw conflict("TOO_MANY_COMMENTS", "댓글이 가득 찼어요.");
+  if (count >= MAX_PER_ROUND) throw conflict("TOO_MANY_COMMENTS", ERRORS.TOO_MANY_COMMENTS);
   await db`
     insert into comments (id, round_id, user_id, body, created_at)
     values (${id}, ${roundId}, ${userId}, ${body}, ${now})

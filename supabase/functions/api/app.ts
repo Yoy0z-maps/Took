@@ -7,6 +7,7 @@ import type { Sql } from "./db.ts";
 import { MAX_BYTES, processDrawing } from "./domain/drawing.ts";
 import { parseStrokes } from "./domain/games.ts";
 import { DomainError, invalid, notFound } from "./errors.ts";
+import { ERRORS, type Language, parseLanguage } from "./i18n.ts";
 import type { PushService } from "./expoPush.ts";
 import type { GameAi } from "./gameAi.ts";
 import { requireMember } from "./services/access.ts";
@@ -41,7 +42,9 @@ export interface Deps {
   random: () => number;
 }
 
-type Env = { Variables: { userId: string } };
+type Env = { Variables: { userId: string; language: Language } };
+/** 앱이 화면에 쓰는 언어. 보내지 않는 예전 앱은 한국어다. */
+const languageHeader = (c: Context) => parseLanguage(c.req.header("X-Took-Language"));
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function id(c: Context, name: string): string {
@@ -52,22 +55,22 @@ function id(c: Context, name: string): string {
 
 async function body(c: Context): Promise<Record<string, unknown>> {
   const value = await c.req.json().catch(() => null);
-  if (!value || typeof value !== "object") throw invalid("요청 형식이 올바르지 않아요.");
+  if (!value || typeof value !== "object") throw invalid(ERRORS.BAD_REQUEST);
   return value;
 }
 
 function idempotencyKey(c: Context): string {
   const key = c.req.header("Idempotency-Key") ?? "";
-  if (key.length < 8 || key.length > 64) throw invalid("Idempotency-Key가 필요해요.");
+  if (key.length < 8 || key.length > 64) throw invalid(ERRORS.KEY_REQUIRED);
   return key;
 }
 
 async function uploadedFile(c: Context): Promise<Uint8Array> {
   if (Number(c.req.header("Content-Length") ?? 0) > MAX_BYTES + 10_000) {
-    throw new DomainError(413, "FILE_TOO_LARGE", "그림 파일이 너무 커요.");
+    throw new DomainError(413, "FILE_TOO_LARGE", ERRORS.FILE_TOO_LARGE);
   }
   const { file } = await c.req.parseBody().catch(() => ({ file: null }));
-  if (!(file instanceof File)) throw invalid("그림 파일이 필요해요.");
+  if (!(file instanceof File)) throw invalid(ERRORS.FILE_REQUIRED);
   return new Uint8Array(await file.arrayBuffer());
 }
 
@@ -80,13 +83,18 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   const v1 = new Hono<Env>();
   v1.use(async (c, next) => {
     c.set("userId", await authenticate(c.req.header("Authorization"), deps.verifyToken));
+    c.set("language", languageHeader(c) ?? "ko");
     await next();
   });
 
-  v1.get("/me", async (c) => c.json(await groups.myAccount(sql, c.get("userId"))));
+  v1.get("/me", async (c) => {
+    await groups.saveLanguage(sql, c.get("userId"), languageHeader(c));
+    return c.json(await groups.myAccount(sql, c.get("userId")));
+  });
   v1.put("/me", async (c) => {
-    const nickname = groups.cleanName((await body(c)).nickname, 20, "닉네임");
+    const nickname = groups.cleanName((await body(c)).nickname, 20, ERRORS.NICKNAME_LENGTH);
     await groups.saveProfile(sql, c.get("userId"), nickname);
+    await groups.saveLanguage(sql, c.get("userId"), languageHeader(c));
     return c.json(await groups.myAccount(sql, c.get("userId")));
   });
   // apple_code는 Apple로 로그인한 사람이 지우기 직전에 다시 확인하고 받은 코드다.
@@ -109,7 +117,10 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     await groups.saveConsent(sql, c.get("userId"), terms_version, ai, now());
     return c.json(await groups.myAccount(sql, c.get("userId")));
   });
-  v1.get("/me/drawings", async (c) => c.json(await viewing.myDrawings(sql, c.get("userId"))));
+  v1.get(
+    "/me/drawings",
+    async (c) => c.json(await viewing.myDrawings(sql, c.get("userId"), c.get("language"))),
+  );
   v1.get("/avatars/:avatar", async (c) => {
     const response = png(await store.get(await avatars.avatarKey(sql, id(c, "avatar"))));
     response.headers.set("Cache-Control", "private, max-age=604800, immutable");
@@ -129,8 +140,12 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
 
   v1.get("/groups", async (c) => c.json(await viewing.myGroups(sql, c.get("userId"), now())));
   v1.post("/groups", async (c) => {
-    const name = groups.cleanName((await body(c)).name, 30, "그룹 이름");
-    const groupId = await sql.begin((tx) => groups.createGroup(tx, c.get("userId"), name, now()));
+    const { name: raw, time_zone } = await body(c);
+    const name = groups.cleanName(raw, 30, ERRORS.GROUP_NAME_LENGTH);
+    const zone = await groups.groupZone(sql, time_zone);
+    const groupId = await sql.begin((tx) =>
+      groups.createGroup(tx, c.get("userId"), name, zone, now())
+    );
     return c.json(await viewing.groupDetail(sql, groupId, now()), 201);
   });
   v1.post("/groups/join", async (c) => {
@@ -157,15 +172,25 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   v1.get(
     "/groups/:group/rounds/current",
     async (c) =>
-      c.json(await viewing.currentRoundView(sql, c.get("userId"), id(c, "group"), now())),
+      c.json(
+        await viewing.currentRoundView(
+          sql,
+          c.get("userId"),
+          id(c, "group"),
+          now(),
+          c.get("language"),
+        ),
+      ),
   );
   v1.get(
     "/groups/:group/rounds",
-    async (c) => c.json(await viewing.history(sql, c.get("userId"), id(c, "group"))),
+    async (c) =>
+      c.json(await viewing.history(sql, c.get("userId"), id(c, "group"), c.get("language"))),
   );
   v1.get(
     "/groups/:group/widget",
-    async (c) => c.json(await viewing.widget(sql, c.get("userId"), id(c, "group"))),
+    async (c) =>
+      c.json(await viewing.widget(sql, c.get("userId"), id(c, "group"), c.get("language"))),
   );
   v1.post("/groups/:group/nudge", async (c) => {
     const next = await sql.begin((tx) => turns.nudge(tx, c.get("userId"), id(c, "group"), now()));
@@ -178,7 +203,8 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   });
   v1.get(
     "/rounds/:round/result",
-    async (c) => c.json(await viewing.result(sql, c.get("userId"), id(c, "round"))),
+    async (c) =>
+      c.json(await viewing.result(sql, c.get("userId"), id(c, "round"), c.get("language"))),
   );
 
   v1.get(
@@ -204,12 +230,17 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   });
 
   v1.get("/turns/:turn/input", async (c) => {
-    const { turn, text } = await turns.getInput(sql, c.get("userId"), id(c, "turn"));
+    const { turn, text } = await turns.getInput(
+      sql,
+      c.get("userId"),
+      id(c, "turn"),
+      c.get("language"),
+    );
     return c.json(viewing.turnInputView(turn, text));
   });
   v1.post("/turns/:turn/text", async (c) => {
     const [key, { text }] = [idempotencyKey(c), await body(c)];
-    if (typeof text !== "string") throw invalid("내용을 적어 주세요.");
+    if (typeof text !== "string") throw invalid(ERRORS.TEXT_REQUIRED);
     const done = await sql.begin((tx) =>
       turns.submit(tx, store, c.get("userId"), id(c, "turn"), text, key, now())
     );
@@ -245,10 +276,11 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   });
   v1.get(
     "/groups/:group/games/history",
-    async (c) => c.json(await gameViews.gameHistory(sql, c.get("userId"), id(c, "group"))),
+    async (c) =>
+      c.json(await gameViews.gameHistory(sql, c.get("userId"), id(c, "group"), c.get("language"))),
   );
   const gameView = async (c: Context<Env>) =>
-    c.json(await gameViews.gameView(sql, c.get("userId"), id(c, "game"), now()));
+    c.json(await gameViews.gameView(sql, c.get("userId"), id(c, "game"), now(), c.get("language")));
   v1.get("/games/:game", gameView);
   v1.post("/games/:game/start", async (c) => {
     return c.json(
@@ -345,7 +377,7 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     return c.json({ erased: await accounts.eraseAccounts(sql, store, deps.deleteLogin, now()) });
   });
   internal.post("/generate-prompts", async (c) => {
-    const week = await generateWeek(sql, deps.askLlm);
+    const week = await generateWeek(sql, deps.askLlm, now());
     return c.json({ created: week.length });
   });
 
@@ -360,10 +392,10 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   app.onError((e, c) => {
     const known = e instanceof DomainError
       ? e
-      : new DomainError(500, "INTERNAL_ERROR", "잠시 후 다시 시도해 주세요.");
+      : new DomainError(500, "INTERNAL_ERROR", ERRORS.INTERNAL);
     if (known !== e) console.error(e);
     return c.json(
-      { error: { code: known.code, message: known.message } },
+      { error: { code: known.code, message: known.texts[languageHeader(c) ?? "ko"] } },
       known.status as ContentfulStatusCode,
     );
   });

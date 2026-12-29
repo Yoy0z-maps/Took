@@ -2,11 +2,12 @@
 import type { Db, Sql } from "../db.ts";
 import type { Mode } from "../domain/games.ts";
 import { MODES } from "../domain/games.ts";
-import { koreanDate } from "../domain/schedule.ts";
+import { DEFAULT_ZONE, localDate } from "../domain/schedule.ts";
 import { collapse, lengthOf, normalize } from "../domain/text.ts";
 import type { GameAi } from "../gameAi.ts";
+import { queueLocalization } from "./localize.ts";
 
-export const PROMPT_VERSION = 1;
+export const PROMPT_VERSION = 2;
 /** 가장 많이 쓴 그룹 기준으로 이만큼(일) 남지 않으면 새로 만든다. */
 const MIN_STOCK = 14;
 /** 한 번에 만드는 수. 라이어 게임은 힌트가 너무 쉬워 떨어지는 것이 많다. */
@@ -71,7 +72,7 @@ export async function writePrompts(ai: GameAi, mode: Mode, used: string[]): Prom
   if (reviews.length !== checked.length) throw new Error("검수 결과의 개수가 다릅니다.");
   // 정답을 모르는 채 힌트만 보고 확신할 수 있으면 너무 쉬운 힌트다.
   const guesses = mode === "LIAR"
-    ? await ai.guess(checked.map((p) => ({ category: p.category, hint: p.liar_hint! })))
+    ? await ai.guess(checked.map((p) => ({ category: p.category, hint: p.liar_hint! })), "ko")
     : null;
   if (guesses && guesses.length !== checked.length) throw new Error("힌트 검사 개수가 다릅니다.");
   return checked.map((p, i) => {
@@ -122,11 +123,15 @@ export async function stockPrompts(db: Db, now: Date): Promise<number> {
   let queued = 0;
   for (const mode of MODES) {
     if ((await stockOf(db, mode, now)) >= MIN_STOCK) continue;
+    // 언어마다 다시 쓰느라 호출이 많다. 검수를 기다리는 것이 넉넉하면 더 만들지 않는다.
+    const waiting =
+      await db`select 1 from game_prompts where mode = ${mode} and status = 'PENDING'`;
+    if (waiting.length >= MIN_STOCK) continue;
     const { count } = await db`
       insert into ai_jobs (job_key, next_attempt_at, updated_at)
-      values (${`prompts:${mode}:${koreanDate(now)}`}, ${now}, ${now})
+      values (${`prompts:${mode}:${localDate(now, DEFAULT_ZONE)}`}, ${now}, ${now})
       on conflict do nothing`;
     queued += count;
   }
-  return queued;
+  return queued + await queueLocalization(db, now);
 }

@@ -1,14 +1,26 @@
 // 그림 대결, 4초 챌린지, 라이어 게임의 순수 규칙.
 import { invalid } from "../errors.ts";
-import { koreanTime } from "./schedule.ts";
+import { ERRORS } from "../i18n.ts";
+import { localTime } from "./schedule.ts";
 
 export type Mode = "BATTLE" | "CHALLENGE" | "LIAR";
 export const MODES: Mode[] = ["BATTLE", "CHALLENGE", "LIAR"];
-export const MODE_NAME: Record<Mode, string> = {
-  BATTLE: "그림 대결",
-  CHALLENGE: "4초 챌린지",
-  LIAR: "라이어 게임",
-};
+
+/** 툭AI가 쓰는 OpenAI를 제공하면 안 되는 지역(중국 본토, 홍콩, 마카오). 이곳의 그룹에서는 툭AI를 끈다. */
+const NO_AI_ZONES = new Set([
+  "Asia/Shanghai",
+  "Asia/Urumqi",
+  "Asia/Chongqing",
+  "Asia/Chungking",
+  "Asia/Harbin",
+  "Asia/Kashgar",
+  "PRC",
+  "Asia/Hong_Kong",
+  "Hongkong",
+  "Asia/Macau",
+  "Asia/Macao",
+]);
+export const aiAvailable = (zone: string): boolean => !NO_AI_ZONES.has(zone);
 
 /** DB 함수 games_to_open의 인원과 같아야 한다. */
 export const MIN_PLAYERS: Record<Mode, number> = { BATTLE: 3, CHALLENGE: 2, LIAR: 4 };
@@ -30,10 +42,14 @@ export const drawMsLeft = (mode: Mode, startedAt: Date, now: Date): number => {
   return Math.max(0, Math.min(limit, limit + COUNTDOWN - (now.getTime() - startedAt.getTime())));
 };
 
-export function deadlines(mode: Mode, day: string): { submit: Date; vote: Date | null } {
+export function deadlines(
+  mode: Mode,
+  day: string,
+  zone: string,
+): { submit: Date; vote: Date | null } {
   return mode === "CHALLENGE"
-    ? { submit: koreanTime(day, 24), vote: null }
-    : { submit: koreanTime(day, 20), vote: koreanTime(day, 23) };
+    ? { submit: localTime(day, 24, zone), vote: null }
+    : { submit: localTime(day, 20, zone), vote: localTime(day, 23, zone) };
 }
 
 export const turnDeadline = (activatedAt: Date, sessionDeadline: Date): Date =>
@@ -81,7 +97,7 @@ const MAX_POINTS = 4_000; // 4초 동안 초당 240번 받는 화면에서도 96
 
 /** 4초 챌린지에서 새로 그은 선만 받는다. 앞 사람의 선을 덮어 지우지 못하게 흰색은 거부한다. */
 export function parseStrokes(value: unknown): Stroke[] {
-  const bad = () => invalid("그림 형식이 올바르지 않아요.");
+  const bad = () => invalid(ERRORS.BAD_STROKES);
   if (!Array.isArray(value) || value.length > MAX_STROKES) throw bad();
   let total = 0;
   const strokes = value.map((raw): Stroke => {
@@ -101,6 +117,6 @@ export function parseStrokes(value: unknown): Stroke[] {
       i % 2 === 0 && x >= 0 && x <= 1080 && s.points[i + 1] >= 0 && s.points[i + 1] <= 1080
     )
   );
-  if (!visible) throw invalid("빈 그림은 보낼 수 없어요.", "EMPTY_DRAWING");
+  if (!visible) throw invalid(ERRORS.EMPTY_DRAWING, "EMPTY_DRAWING");
   return strokes;
 }

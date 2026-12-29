@@ -1,12 +1,12 @@
 // 계정 삭제. 바로 익명으로 바꾸고, 남이 이어 그리는 중인 그림만 그 게임이 끝난 뒤에 지운다.
 import type { Db, Round, Sql } from "../db.ts";
+import { ERASED, GONE_NAME } from "../i18n.ts";
 import type { DrawingStore } from "../storage.ts";
 import { lockGroup } from "./access.ts";
 import { removeAvatarFile } from "./avatars.ts";
 import { removeMember } from "./groups.ts";
 import { cancelRound } from "./rounds.ts";
 
-export const GONE_NAME = "탈퇴한 친구";
 /** 이만큼 지나도 끝나지 않는 릴레이는 멈추고 그림을 지운다. 개인정보처리방침의 30일보다 짧아야 한다. */
 const MAX_WAIT = 14 * 86_400_000;
 
@@ -36,14 +36,14 @@ export async function deleteAccount(
         or (kind = 'NUDGE' and payload->>'sender_id' = ${userId})`;
     const [profile] = await tx<{ avatar_id: string | null }[]>`
       with before as (select id, avatar_id from profiles where id = ${userId} for update)
-      update profiles p set nickname = ${GONE_NAME}, avatar_id = null, terms_version = null,
+      update profiles p set nickname = ${GONE_NAME.ko}, avatar_id = null, terms_version = null,
         terms_agreed_at = null, ai_consent = false, ai_consent_at = null,
         deleted_at = coalesce(p.deleted_at, ${now})
       from before where p.id = before.id returning before.avatar_id`;
     // 닉네임을 정하기 전에 지울 수도 있다. 로그인 계정을 지울 때까지 기록해 둔다.
     if (!profile) {
       await tx`
-        insert into profiles (id, nickname, deleted_at) values (${userId}, ${GONE_NAME}, ${now})`;
+        insert into profiles (id, nickname, deleted_at) values (${userId}, ${GONE_NAME.ko}, ${now})`;
     }
     return profile?.avatar_id ?? null;
   });
@@ -99,7 +99,7 @@ async function eraseAccount(
     }
     await sql`
       update submissions set kind = 'TEXT', image_key = null, content_hash = '',
-        body = ${image_key ? "지운 그림이에요" : "지운 글이에요"}
+        body = ${ERASED[image_key ? "drawing" : "text"].ko}
       where turn_id = ${turn_id}`;
   }
   const games = await sql<{ id: string; image_key: string | null; open: boolean }[]>`

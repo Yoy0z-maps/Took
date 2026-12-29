@@ -1,6 +1,7 @@
 // 새 게임에서 누가 무엇을 볼 수 있는가. 끝나기 전에는 작성자, 득표수, 남의 역할과 힌트를 담지 않는다.
 import type { Db } from "../db.ts";
 import {
+  aiAvailable,
   DRAW_SECONDS,
   drawMsLeft,
   MIN_PLAYERS,
@@ -8,8 +9,10 @@ import {
   MODES,
   tallyBattle,
 } from "../domain/games.ts";
-import { koreanDate, koreanHour } from "../domain/schedule.ts";
+import { localDate, localHour, upcomingOpening } from "../domain/schedule.ts";
+import { inLanguage } from "../domain/versions.ts";
 import { conflict, invalid, notFound } from "../errors.ts";
+import { ERRORS, type Language, type Texts } from "../i18n.ts";
 import { activeMemberIds, getMember, requireMember } from "./access.ts";
 import {
   getSession,
@@ -45,17 +48,17 @@ function todo(session: Session, me: Player | undefined, voted: boolean) {
 /** 오늘의 게임. 아직 열리지 않았으면 왜 그런지 알려 준다. */
 export async function todayGames(db: Db, userId: string, groupId: string, now: Date) {
   await requireMember(db, groupId, userId);
-  const [group] = await db<{ games: Mode[]; ai_judge: boolean }[]>`
-    select games, ai_judge from groups where id = ${groupId}`;
+  const [group] = await db<{ games: Mode[]; ai_judge: boolean; time_zone: string }[]>`
+    select games, ai_judge, time_zone from groups where id = ${groupId}`;
   const members = (await activeMemberIds(db, groupId)).length;
   // 자정에 시작한 마지막 그리기를 기다리는 어제 챌린지도 끝날 때까지 보여 준다.
   const sessions = await db<Session[]>`
     select *, round_date::text as round_date from game_sessions
     where group_id = ${groupId} and (round_date = ${
-    koreanDate(now)
+    localDate(now, group.time_zone)
   } or status in ('OPEN', 'VOTING'))
     order by opened_at`;
-  const hour = koreanHour(now);
+  const hour = localHour(now, group.time_zone);
   const games = [];
   for (const mode of MODES) {
     const session = sessions.find((s) => s.mode === mode);
@@ -87,7 +90,15 @@ export async function todayGames(db: Db, userId: string, groupId: string, now: D
       },
     });
   }
-  return { enabled: group.games, ai_judge: group.ai_judge, min_players: MIN_PLAYERS, games };
+  return {
+    enabled: group.games,
+    ai_judge: group.ai_judge,
+    ai_available: aiAvailable(group.time_zone),
+    min_players: MIN_PLAYERS,
+    /** 다음에 게임이 열리는 시각. 앱이 각자의 시계로 보여 준다. */
+    opens_at: upcomingOpening(now, group.time_zone),
+    games,
+  };
 }
 
 /** 홈 화면에 보여 줄, 이 그룹에서 내가 할 게임의 수. */
@@ -101,7 +112,12 @@ export async function gamesToDo(db: Db, userId: string, groupId: string): Promis
   return count;
 }
 
-export async function gameHistory(db: Db, userId: string, groupId: string) {
+export async function gameHistory(
+  db: Db,
+  userId: string,
+  groupId: string,
+  language: Language,
+) {
   const member = await requireMember(db, groupId, userId);
   const rows = await db<Session[]>`
     select s.*, s.round_date::text as round_date from game_sessions s
@@ -113,18 +129,26 @@ export async function gameHistory(db: Db, userId: string, groupId: string) {
     session_id: s.id,
     mode: s.mode,
     round_date: s.round_date,
-    keyword: s.keyword,
+    keyword: inLanguage({ keyword: s.keyword }, s.versions, language).keyword,
     status: s.status,
     liar_caught: s.liar_caught,
   }));
 }
 
-export async function gameView(db: Db, userId: string, sessionId: string, now: Date) {
+export async function gameView(
+  db: Db,
+  userId: string,
+  sessionId: string,
+  now: Date,
+  language: Language,
+) {
   const session = await getSession(db, sessionId);
   await requireViewer(db, session, userId);
   const closed = isClosed(session);
   const players = await playersOf(db, sessionId);
-  const who = await people(db, players.map((p) => p.user_id));
+  const who = await people(db, players.map((p) => p.user_id), language);
+  const { category, keyword, liar_hint } = session;
+  const prompt = inLanguage({ category, keyword, liar_hint }, session.versions, language);
   const me = players.find((p) => p.user_id === userId);
   const liarGame = session.mode === "LIAR";
   const knowsKeyword = closed || !liarGame || me?.role === "CITIZEN";
@@ -166,9 +190,9 @@ export async function gameView(db: Db, userId: string, sessionId: string, now: D
     mode: session.mode,
     round_date: session.round_date,
     status: session.status,
-    category: session.category,
-    keyword: knowsKeyword ? session.keyword : null,
-    liar_hint: closed || me?.role === "LIAR" ? session.liar_hint : null,
+    category: prompt.category,
+    keyword: knowsKeyword ? prompt.keyword : null,
+    liar_hint: closed || me?.role === "LIAR" ? prompt.liar_hint : null,
     opened_at: session.opened_at,
     submit_deadline: session.submit_deadline,
     vote_deadline: session.vote_deadline,
@@ -187,7 +211,7 @@ export async function gameView(db: Db, userId: string, sessionId: string, now: D
     players: players.map((p) => ({ ...who.get(p.user_id)!, status: p.status })),
     canvas,
     ballot,
-    result: closed ? await resultOf(db, session, userId, drawings, who) : null,
+    result: closed ? await resultOf(db, session, userId, drawings, who, language) : null,
     feedback: feedback.map((f) => ({ kind: f.kind, value: f.value })),
   };
 }
@@ -198,9 +222,12 @@ async function resultOf(
   userId: string,
   drawings: Awaited<ReturnType<typeof submissionsOf>>,
   who: Awaited<ReturnType<typeof people>>,
+  language: Language,
 ) {
-  const [review] = await db<{ submission_id: string; score: number; comment: string }[]>`
-    select submission_id, score, comment from game_ai_reviews where session_id = ${session.id}`;
+  const [review] = await db<
+    { submission_id: string; score: number; comment: string; comments: Partial<Texts> }[]
+  >`
+    select submission_id, score, comment, comments from game_ai_reviews where session_id = ${session.id}`;
   const [job] = await db<{ status: string; last_error: string | null }[]>`
     select status, last_error from ai_jobs where job_key = ${judgeKey(session.id)}`;
   const { scores, winners, friendsChoice } = tallyBattle(
@@ -234,7 +261,7 @@ async function resultOf(
           ? "NO_CONSENT"
           : "RESTING",
         score: review?.score ?? null,
-        comment: review?.comment ?? null,
+        comment: review?.comments[language] ?? review?.comments.en ?? review?.comment ?? null,
       }
       : null,
   };
@@ -269,9 +296,9 @@ export async function addFeedback(
   await requireViewer(db, session, userId);
   const drawings = await submissionsOf(db, sessionId);
   const allowed = kind === "REPORT" ? drawings.map((d) => d.id) : FEEDBACK[String(kind)];
-  if (!allowed?.includes(String(value))) throw invalid("요청 형식이 올바르지 않아요.");
+  if (!allowed?.includes(String(value))) throw invalid(ERRORS.BAD_REQUEST);
   if (kind === "REPORT" ? session.status === "OPEN" : !isClosed(session)) {
-    throw conflict("GAME_NOT_FINISHED", "아직 게임이 끝나지 않았어요.");
+    throw conflict("GAME_NOT_FINISHED", ERRORS.GAME_NOT_FINISHED);
   }
   await db`
     insert into game_feedback (session_id, user_id, kind, value, created_at)

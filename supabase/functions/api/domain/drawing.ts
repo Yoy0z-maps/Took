@@ -1,5 +1,6 @@
 import { decode, encode } from "fast-png";
 import { DomainError, invalid } from "../errors.ts";
+import { ERRORS, fill } from "../i18n.ts";
 
 export const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_SIDE = 1080;
@@ -15,25 +16,25 @@ export interface Drawing {
 /** 업로드를 검증하고 메타데이터 없는 PNG와 흐린 미리보기를 만든다. */
 export function processDrawing(data: Uint8Array): Drawing {
   if (data.length > MAX_BYTES) {
-    throw new DomainError(413, "FILE_TOO_LARGE", "그림 파일이 너무 커요.");
+    throw new DomainError(413, "FILE_TOO_LARGE", ERRORS.FILE_TOO_LARGE);
   }
   if (data.length < 33 || SIGNATURE.some((b, i) => data[i] !== b)) {
-    throw invalid("PNG 그림만 보낼 수 있어요.");
+    throw invalid(ERRORS.PNG_ONLY);
   }
   // 압축을 풀기 전에 헤더의 크기부터 확인한다.
   const header = new DataView(data.buffer, data.byteOffset);
   const [width, height] = [header.getUint32(16), header.getUint32(20)];
   if (!width || !height || Math.max(width, height) > MAX_SIDE) {
-    throw invalid(`그림은 ${MAX_SIDE}px 이하여야 해요.`);
+    throw invalid(fill(ERRORS.IMAGE_SIZE, { max: MAX_SIDE }));
   }
   let image;
   try {
     image = decode(data);
   } catch {
-    throw invalid("그림 파일을 읽을 수 없어요.");
+    throw invalid(ERRORS.UNREADABLE);
   }
   if (image.depth !== 8 || image.palette || image.channels < 3) {
-    throw invalid("8비트 RGB 또는 RGBA PNG만 보낼 수 있어요.");
+    throw invalid(ERRORS.PNG_FORMAT);
   }
 
   const { channels, data: source } = image;
@@ -47,7 +48,7 @@ export function processDrawing(data: Uint8Array): Drawing {
       if (value !== rgb[c]) blank = false;
     }
   }
-  if (blank) throw invalid("빈 그림은 보낼 수 없어요.", "EMPTY_DRAWING");
+  if (blank) throw invalid(ERRORS.EMPTY_DRAWING, "EMPTY_DRAWING");
   return {
     original: encode({ width, height, data: rgb, channels: 3, depth: 8 }),
     blurred: shrink(rgb, width, height, PREVIEW_SIDE),

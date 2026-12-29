@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { DomainError } from "./errors.ts";
+import { ERRORS } from "./i18n.ts";
 
 export type VerifyToken = (token: string) => Promise<string>;
 
@@ -28,7 +29,7 @@ export function loginRemover(supabaseUrl: string, secretKey: string) {
 
 export async function authenticate(header: string | undefined, verify: VerifyToken) {
   const token = header?.match(/^Bearer (.+)$/i)?.[1];
-  const denied = new DomainError(401, "UNAUTHENTICATED", "로그인이 필요해요.");
+  const denied = new DomainError(401, "UNAUTHENTICATED", ERRORS.UNAUTHENTICATED);
   if (!token) throw denied;
   try {
     return await verify(token);

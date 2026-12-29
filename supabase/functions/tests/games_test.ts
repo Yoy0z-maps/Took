@@ -11,7 +11,7 @@ import {
 } from "../api/domain/games.ts";
 import { rasterize } from "../api/domain/raster.ts";
 import { findProblem, type GamePrompt } from "../api/services/gamePrompts.ts";
-import { drawing, prepareDatabase, World } from "./world.ts";
+import { addGamePrompts, drawing, HINT, prepareDatabase, World } from "./world.ts";
 
 const sql = await prepareDatabase();
 const scenario = (name: string, run: (w: World) => Promise<void>) =>
@@ -22,25 +22,12 @@ const scenario = (name: string, run: (w: World) => Promise<void>) =>
     sanitizeOps: false,
   });
 
-const HINT = "주로 집에서 쓰고, 물건을 넣거나 꺼내는 데 활용된다.";
 const LINE = { color: "#2B2118", width: 28, points: [100, 100, 500, 500] };
-
-async function addPrompts(mode: Mode, count = 3, status = "READY") {
-  for (let i = 0; i < count; i++) {
-    await sql`
-      insert into game_prompts (mode, category, keyword, liar_hint, difficulty, hint_difficulty,
-        status, model, prompt_version, job_key, created_at)
-      values (${mode}, '가전제품', ${`비밀낱말${i}`}, ${mode === "LIAR" ? HINT : null}, 'EASY',
-        ${
-      mode === "LIAR" ? "MEDIUM" : null
-    }, ${status}, 'test', 1, 'seed', '2026-12-28T00:00:00Z')`;
-  }
-}
 
 /** 게임을 켜고 다음 날 09:00에 연 그룹. */
 async function opened(w: World, mode: Mode, size: number, ai = true) {
   const { group, users, code } = await w.group(size);
-  await addPrompts(mode);
+  await addGamePrompts(sql, mode);
   for (const u of users) await w.call(u, "PUT", "/me/consent", { json: { terms_version: 1, ai } });
   await w.call(users[0], "PUT", `/groups/${group}/games`, {
     json: { games: [mode], ai_judge: true },
@@ -190,7 +177,10 @@ scenario("그림 대결 완주: 익명 투표, 툭AI의 픽, 결과", async (w) 
   let sent: { candidate: string; png: Uint8Array }[] = [];
   w.ai.pick = (_, images) => {
     sent = images;
-    return Promise.resolve({ candidate: images[2].candidate, comment: "표정이 살아 있어!" });
+    return Promise.resolve({
+      candidate: images[2].candidate,
+      comments: { ko: "표정이 살아 있어!" },
+    });
   };
   await w.runGames();
   eq(sent.length, 3);
@@ -210,7 +200,7 @@ scenario("그림 대결 완주: 익명 투표, 툭AI의 픽, 결과", async (w) 
 scenario("툭AI가 실패하거나 없는 후보를 골라도 23시에 친구 표로 끝난다", async (w) => {
   const { users, game } = await opened(w, "BATTLE", 3);
   for (const u of users) await draw(w, u, game);
-  w.ai.pick = () => Promise.resolve({ candidate: "candidate_9", comment: "?" });
+  w.ai.pick = () => Promise.resolve({ candidate: "candidate_9", comments: { ko: "?" } });
   await w.runGames();
   eq((await view(w, users[0], game)).status, "VOTING");
   await voteFor(w, users[0], game, users[1]);
@@ -232,7 +222,7 @@ scenario("결과가 나간 뒤 도착한 툭AI의 답은 버린다", async (w) =
     w.ai.pick = () => Promise.reject(new Error("한 번만"));
     w.now = new Date("2026-12-29T23:00:00+09:00");
     await w.runGames();
-    return { candidate: images[0].candidate, comment: "늦었다!" };
+    return { candidate: images[0].candidate, comments: { ko: "늦었다!" } };
   };
   await w.runGames();
   const done = await view(w, users[0], game);
@@ -392,7 +382,7 @@ scenario("그룹을 나가면 차례를 넘기고, 그 사람의 표는 기다�
 
 scenario("동시에 돌아도 하루에 한 번만 열리고 결과도 하나다", async (w) => {
   const { group, users } = await w.group(3);
-  await addPrompts("BATTLE");
+  await addGamePrompts(sql, "BATTLE");
   await w.call(users[0], "PUT", `/groups/${group}/games`, {
     json: { games: ["BATTLE"], ai_judge: false },
   });
@@ -426,7 +416,7 @@ scenario("게임 설정: 방장만, 인원과 시간과 제시어가 있어야 �
     (await w.call(users[1], "GET", path)).games.map((g: { reason: string }) => g.reason);
   await w.call(users[0], "PUT", path, all);
   eq(await reasons(), ["NEED_MEMBERS", "PREPARING", "NEED_MEMBERS"]);
-  await addPrompts("CHALLENGE", 1, "PENDING");
+  await addGamePrompts(sql, "CHALLENGE", 1, "PENDING");
   eq((await w.runGames()).opened, 0); // 승인 전 제시어는 쓰지 않는다
   await sql`update game_prompts set status = 'READY'`;
   w.now = new Date("2026-12-28T18:00:00+09:00");
@@ -443,7 +433,7 @@ scenario("게임 설정: 방장만, 인원과 시간과 제시어가 있어야 �
 });
 
 scenario("DB가 여는 최소 인원이 앱에 알려 주는 값과 같다", async (w) => {
-  for (const mode of MODES) await addPrompts(mode);
+  for (const mode of MODES) await addGamePrompts(sql, mode);
   w.now = new Date("2026-12-28T12:00:00+09:00");
   for (const size of [2, 3, 4, 5]) {
     const { group, users } = await w.group(size);
@@ -474,13 +464,13 @@ scenario("제시어: 만들고 걸러서 디스코드로 한 번 알리고, 승�
   w.ai.review = (_, ps) =>
     Promise.resolve(ps.map((p) => p.keyword === "나쁜 말" ? "불쾌함" : null));
   w.ai.guess = (hints) => Promise.resolve(hints.map((_, i) => i ? "시계" : null));
+  await sql`delete from prompts`; // 이어 그리기 제시어는 languages_test.ts에서 본다
   eq((await (await w.internal("/stock-game-prompts")).json()).queued, 3);
   eq((await (await w.internal("/stock-game-prompts")).json()).queued, 0); // 하루 한 번
   await w.runGames();
   await w.runGames();
-  eq(w.discord.length, 0); // 다 만들 때까지 모은다
-  await w.runGames();
-  await w.runGames();
+  eq(w.discord.length, 0); // 모든 언어로 다 만들 때까지 모은다
+  while ((await w.runGames()).worked) continue;
   eq(w.discord.length, 1);
   const rows = await sql`select keyword, status from game_prompts order by keyword`;
   const status = (k: string) => rows.filter((r) => r.keyword === k).map((r) => r.status);
@@ -510,7 +500,7 @@ scenario("제시어: 만들고 걸러서 디스코드로 한 번 알리고, 승�
 });
 
 scenario("검수하지 않은 제시어는 3일 뒤 다시 알린다", async (w) => {
-  await addPrompts("BATTLE", 2, "PENDING");
+  await addGamePrompts(sql, "BATTLE", 2, "PENDING");
   await w.runGames();
   await w.runGames(60);
   eq(w.discord.length, 1);

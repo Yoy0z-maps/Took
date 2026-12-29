@@ -1,5 +1,6 @@
 import type { Db, Sql } from "../db.ts";
 import { invalid } from "../errors.ts";
+import { ERRORS } from "../i18n.ts";
 import type { PushMessage, PushOutcome, PushService } from "../expoPush.ts";
 import { requireProfile } from "./groups.ts";
 
@@ -12,7 +13,7 @@ const GONE = "DeviceNotRegistered";
 
 export function deviceToken(value: unknown): string {
   if (typeof value !== "string" || !/^Expo(nent)?PushToken\[[\w-]{1,100}\]$/.test(value)) {
-    throw invalid("푸시 토큰이 올바르지 않아요.");
+    throw invalid(ERRORS.BAD_PUSH_TOKEN);
   }
   return value;
 }
