@@ -3,8 +3,9 @@ import { useFonts } from 'expo-font';
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Loading, Problem, Screen } from '@/components/ui';
 import { SessionProvider, useSession } from '@/lib/session';
 import { refreshWidget } from '@/lib/widgetSync';
@@ -13,6 +14,7 @@ import { onNotificationOpened, onNotificationReceived, registerDevice } from '@/
 
 function Navigation() {
   const { state, retry } = useSession();
+  const { top } = useSafeAreaInsets();
   const ready = state === 'ready';
 
   useEffect(() => {
@@ -35,6 +37,8 @@ function Navigation() {
   if (state === 'offline') {
     return (
       <Screen>
+        {/* 헤더가 없는 화면이라 Android에서는 상태 막대를 직접 피한다. iOS는 스크롤이 알아서 피한다. */}
+        {Platform.OS === 'android' ? <View style={{ height: top }} /> : null}
         <Problem error={new Error('서버에 연결하지 못했어요.')} onRetry={retry} />
       </Screen>
     );
