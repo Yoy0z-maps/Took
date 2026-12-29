@@ -1,0 +1,196 @@
+import { type Context, Hono } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { authenticate, type VerifyToken } from "./auth.ts";
+import type { Sql } from "./db.ts";
+import { MAX_BYTES, processDrawing } from "./domain/drawing.ts";
+import { DomainError, invalid, notFound } from "./errors.ts";
+import { requireMember } from "./services/access.ts";
+import * as groups from "./services/groups.ts";
+import { type AskLlm, generateWeek } from "./services/prompts.ts";
+import { openRoundIfDue } from "./services/rounds.ts";
+import * as turns from "./services/turns.ts";
+import * as viewing from "./services/viewing.ts";
+import type { DrawingStore } from "./storage.ts";
+
+export interface Deps {
+  sql: Sql;
+  store: DrawingStore;
+  verifyToken: VerifyToken;
+  askLlm: AskLlm;
+  cronSecret: string;
+  now: () => Date;
+  random: () => number;
+}
+
+type Env = { Variables: { userId: string } };
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function id(c: Context, name: string): string {
+  const value = c.req.param(name) ?? "";
+  if (!UUID.test(value)) throw notFound();
+  return value.toLowerCase();
+}
+
+async function body(c: Context): Promise<Record<string, unknown>> {
+  const value = await c.req.json().catch(() => null);
+  if (!value || typeof value !== "object") throw invalid("요청 형식이 올바르지 않아요.");
+  return value;
+}
+
+function idempotencyKey(c: Context): string {
+  const key = c.req.header("Idempotency-Key") ?? "";
+  if (key.length < 8 || key.length > 64) throw invalid("Idempotency-Key가 필요해요.");
+  return key;
+}
+
+const png = (data: Uint8Array) =>
+  new Response(data as BodyInit, {
+    headers: { "Content-Type": "image/png", "Cache-Control": "private, no-store" },
+  });
+
+export function createApp({ sql, store, now, random, ...deps }: Deps) {
+  const v1 = new Hono<Env>();
+  v1.use(async (c, next) => {
+    c.set("userId", await authenticate(c.req.header("Authorization"), deps.verifyToken));
+    await next();
+  });
+
+  v1.get("/me", async (c) => {
+    const [me] = await sql`select id as user_id, nickname from profiles where id = ${
+      c.get("userId")
+    }`;
+    if (!me) throw notFound();
+    return c.json(me);
+  });
+  v1.put("/me", async (c) => {
+    const nickname = groups.cleanName((await body(c)).nickname, 20, "닉네임");
+    await groups.saveProfile(sql, c.get("userId"), nickname);
+    return c.json({ user_id: c.get("userId"), nickname });
+  });
+
+  v1.get("/groups", async (c) => c.json(await viewing.myGroups(sql, c.get("userId"))));
+  v1.post("/groups", async (c) => {
+    const name = groups.cleanName((await body(c)).name, 30, "그룹 이름");
+    const groupId = await sql.begin((tx) => groups.createGroup(tx, c.get("userId"), name, now()));
+    return c.json(await viewing.groupDetail(sql, groupId), 201);
+  });
+  v1.post("/groups/join", async (c) => {
+    const { code } = await body(c);
+    const groupId = await sql.begin((tx) => groups.joinGroup(tx, c.get("userId"), code, now()));
+    return c.json(await viewing.groupDetail(sql, groupId));
+  });
+  v1.get("/groups/:group", async (c) => {
+    await requireMember(sql, id(c, "group"), c.get("userId"));
+    return c.json(await viewing.groupDetail(sql, id(c, "group")));
+  });
+  v1.post("/groups/:group/join-code", async (c) => {
+    await sql.begin((tx) => groups.rotateCode(tx, c.get("userId"), id(c, "group")));
+    return c.json(await viewing.groupDetail(sql, id(c, "group")));
+  });
+  // 본인 ID면 탈퇴, 다른 멤버의 ID면 방장의 내보내기.
+  v1.delete("/groups/:group/members/:member", async (c) => {
+    await sql.begin((tx) =>
+      groups.removeMember(tx, c.get("userId"), id(c, "group"), id(c, "member"), now())
+    );
+    return c.body(null, 204);
+  });
+
+  v1.get(
+    "/groups/:group/rounds/current",
+    async (c) => c.json(await viewing.currentRoundView(sql, c.get("userId"), id(c, "group"))),
+  );
+  v1.get(
+    "/groups/:group/rounds",
+    async (c) => c.json(await viewing.history(sql, c.get("userId"), id(c, "group"))),
+  );
+  v1.get(
+    "/groups/:group/widget",
+    async (c) => c.json(await viewing.widget(sql, c.get("userId"), id(c, "group"))),
+  );
+  v1.post("/groups/:group/nudge", async (c) => {
+    const next = await sql.begin((tx) => turns.nudge(tx, c.get("userId"), id(c, "group"), now()));
+    return c.json({ next_available_at: next });
+  });
+  v1.get(
+    "/rounds/:round/result",
+    async (c) => c.json(await viewing.result(sql, c.get("userId"), id(c, "round"))),
+  );
+
+  v1.get("/turns/:turn/input", async (c) => {
+    const { turn, text } = await turns.getInput(sql, c.get("userId"), id(c, "turn"));
+    return c.json(viewing.turnInputView(turn, text));
+  });
+  v1.post("/turns/:turn/text", async (c) => {
+    const [key, { text }] = [idempotencyKey(c), await body(c)];
+    if (typeof text !== "string") throw invalid("내용을 적어 주세요.");
+    const done = await sql.begin((tx) =>
+      turns.submit(tx, store, c.get("userId"), id(c, "turn"), text, key, now())
+    );
+    return c.json({ round_id: done.roundId, round_status: done.status });
+  });
+  v1.post("/turns/:turn/drawing", async (c) => {
+    const key = idempotencyKey(c);
+    if (Number(c.req.header("Content-Length") ?? 0) > MAX_BYTES + 10_000) {
+      throw new DomainError(413, "FILE_TOO_LARGE", "그림 파일이 너무 커요.");
+    }
+    const { file } = await c.req.parseBody().catch(() => ({ file: null }));
+    if (!(file instanceof File)) throw invalid("그림 파일이 필요해요.");
+    const drawing = processDrawing(new Uint8Array(await file.arrayBuffer()));
+    const done = await sql.begin((tx) =>
+      turns.submit(tx, store, c.get("userId"), id(c, "turn"), drawing, key, now())
+    );
+    return c.json({ round_id: done.roundId, round_status: done.status });
+  });
+
+  v1.get("/drawings/:turn", async (c) =>
+    png(
+      await store.get(await viewing.drawingKey(sql, c.get("userId"), id(c, "turn"), false)),
+    ));
+  v1.get("/drawings/:turn/blurred", async (c) =>
+    png(
+      await store.get(await viewing.drawingKey(sql, c.get("userId"), id(c, "turn"), true)),
+    ));
+
+  // pg_cron만 부르는 예약 작업.
+  const internal = new Hono();
+  internal.use(async (c, next) => {
+    if (!deps.cronSecret || c.req.header("x-cron-secret") !== deps.cronSecret) throw notFound();
+    await next();
+  });
+  internal.post("/open-rounds", async (c) => {
+    const due = await sql<{ id: string }[]>`select id from groups where next_open_at <= ${now()}`;
+    let opened = 0;
+    for (const group of due) {
+      try {
+        if (await sql.begin((tx) => openRoundIfDue(tx, group.id, now(), random))) opened++;
+      } catch (e) {
+        // 한 그룹의 실패가 다른 그룹을 막지 않게 한다. 다음 주기에 다시 시도된다.
+        console.error("round open failed", group.id, e);
+      }
+    }
+    return c.json({ opened });
+  });
+  internal.post("/generate-prompts", async (c) => {
+    const week = await generateWeek(sql, deps.askLlm);
+    return c.json({ created: week.length });
+  });
+
+  const app = new Hono().basePath("/api");
+  app.get("/health", (c) => c.json({ status: "ok" }));
+  app.route("/v1", v1);
+  app.route("/internal", internal);
+  app.notFound(() => {
+    throw notFound();
+  });
+  app.onError((e, c) => {
+    const known = e instanceof DomainError
+      ? e
+      : new DomainError(500, "INTERNAL_ERROR", "잠시 후 다시 시도해 주세요.");
+    if (known !== e) console.error(e);
+    return c.json(
+      { error: { code: known.code, message: known.message } },
+      known.status as ContentfulStatusCode,
+    );
+  });
+  return app;
+}
