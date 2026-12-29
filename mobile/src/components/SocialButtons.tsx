@@ -1,5 +1,5 @@
-import { Canvas, Path } from '@shopify/react-native-skia';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { HAND, INK } from '@/theme';
 
 export type Provider = 'kakao' | 'google' | 'apple';
@@ -49,11 +49,17 @@ export function SocialButtons({ disabled, onPress }: { disabled: boolean; onPres
             style={({ pressed }) => [styles.item, (pressed || disabled) && { opacity: 0.6 }]}
           >
             <View style={[styles.circle, { backgroundColor: back }, border ? { borderWidth: 1, borderColor: border } : null]}>
-              <Canvas style={{ position: 'absolute', top: inset - (border ? 1 : 0), left: inset - (border ? 1 : 0), width: logo, height: logo }} pointerEvents="none">
+              <Svg
+                width={logo}
+                height={logo}
+                viewBox="0 0 24 24"
+                style={{ position: 'absolute', top: inset - (border ? 1 : 0), left: inset - (border ? 1 : 0) }}
+                pointerEvents="none"
+              >
                 {paths.map(([d, color]) => (
-                  <Path key={color} path={d} color={color} transform={[{ scale: logo / 24 }]} />
+                  <Path key={color} d={d} fill={color} />
                 ))}
-              </Canvas>
+              </Svg>
             </View>
             <Text style={styles.label}>{name}</Text>
           </Pressable>

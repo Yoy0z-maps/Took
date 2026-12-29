@@ -1,7 +1,10 @@
-import { Canvas, Circle, Group, Path, Skia, type SkPath } from '@shopify/react-native-skia';
 import { useMemo, useState, type PropsWithChildren } from 'react';
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Circle, G, Path } from 'react-native-svg';
 import { DOT, INK, PAPER } from '@/theme';
+
+// Skia의 Canvas는 하나마다 전용 그래픽 표면을 쓴다. 화면이 쌓여 수십 개가 되면 Android에서
+// 모두 지워지므로, 움직이지 않는 그림은 SVG로 그리고 Skia는 손으로 그리는 곳에만 쓴다.
 
 /** 다시 그려도 모양이 바뀌지 않도록 크기에서 정해지는 난수를 쓴다. */
 function randomFrom(seed: number) {
@@ -13,7 +16,7 @@ function randomFrom(seed: number) {
 }
 
 /** 손으로 그은 듯 살짝 흔들리는 둥근 네모. */
-function wobblyBox(width: number, height: number, radius: number, seed: number, wobble: number): SkPath {
+function wobblyBox(width: number, height: number, radius: number, seed: number, wobble: number): string {
   const pad = 2.5;
   const w = width - pad * 2;
   const h = height - pad * 2;
@@ -46,15 +49,9 @@ function wobblyBox(width: number, height: number, radius: number, seed: number, 
   const shake = wobble * Math.min(1, Math.min(w, h) / 80);
   const p = points.map(([x, y]) => [x + pad + random() * shake, y + pad + random() * shake]);
   const mid = (a: number[], b: number[]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  const builder = Skia.PathBuilder.Make();
-  const start = mid(p[p.length - 1], p[0]);
-  builder.moveTo(start[0], start[1]);
-  p.forEach((point, i) => {
-    const end = mid(point, p[(i + 1) % p.length]);
-    builder.quadTo(point[0], point[1], end[0], end[1]);
-  });
-  builder.close();
-  return builder.build();
+  const at = (point: number[]) => `${point[0].toFixed(1)} ${point[1].toFixed(1)}`;
+  const curves = p.map((point, i) => `Q ${at(point)} ${at(mid(point, p[(i + 1) % p.length]))}`);
+  return `M ${at(mid(p[p.length - 1], p[0]))} ${curves.join(' ')} Z`;
 }
 
 interface BoxProps extends PropsWithChildren {
@@ -84,11 +81,11 @@ export function SketchBox({ children, fill = 'white', line = INK, lineWidth = 1.
       }}
     >
       {paths ? (
-        <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Path path={paths[0]} color={fill} />
-          <Path path={paths[1]} style="stroke" strokeWidth={lineWidth * 0.5} color={line} opacity={0.35} />
-          <Path path={paths[0]} style="stroke" strokeWidth={lineWidth} strokeJoin="round" color={line} />
-        </Canvas>
+        <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Path d={paths[0]} fill={fill} />
+          <Path d={paths[1]} fill="none" stroke={line} strokeWidth={lineWidth * 0.5} strokeOpacity={0.35} />
+          <Path d={paths[0]} fill="none" stroke={line} strokeWidth={lineWidth} strokeLinejoin="round" />
+        </Svg>
       ) : null}
       {children}
     </View>
@@ -99,14 +96,15 @@ export function SketchBox({ children, fill = 'white', line = INK, lineWidth = 1.
 export function Paper() {
   const { width, height } = useWindowDimensions();
   const dots = useMemo(() => {
-    const builder = Skia.PathBuilder.Make();
-    for (let y = 14; y < height; y += 24) for (let x = 14; x < width; x += 24) builder.addCircle(x, y, 1.1);
-    return builder.build();
+    // 길이가 0인 둥근 선은 점으로 그려진다.
+    let d = '';
+    for (let y = 14; y < height; y += 24) for (let x = 14; x < width; x += 24) d += `M${x} ${y}h0.01`;
+    return d;
   }, [width, height]);
   return (
-    <Canvas style={[StyleSheet.absoluteFill, { backgroundColor: PAPER }]} pointerEvents="none">
-      <Path path={dots} color={DOT} />
-    </Canvas>
+    <Svg width={width} height={height} style={[StyleSheet.absoluteFill, { backgroundColor: PAPER }]} pointerEvents="none">
+      <Path d={dots} stroke={DOT} strokeWidth={2.2} strokeLinecap="round" />
+    </Svg>
   );
 }
 
@@ -124,14 +122,14 @@ export const RING_COLOR = '#A79C8D';
 /** 스케치북 위쪽의 스프링. 작은 그림에는 scale을 줄여 쓴다. */
 export function Spiral({ width, scale = 1 }: { width: number; scale?: number }) {
   return (
-    <Canvas style={{ width, height: SPIRAL_HEIGHT * scale }} pointerEvents="none">
+    <Svg width={width} height={SPIRAL_HEIGHT * scale} pointerEvents="none">
       {ringXs(width / scale).map((x) => (
-        <Group key={x} transform={[{ scale }, { translateX: x }]}>
-          <Circle cx={0} cy={22} r={4} color={INK} opacity={0.75} />
-          <Path path={RING} style="stroke" strokeWidth={2.4} strokeCap="round" color={RING_COLOR} />
-        </Group>
+        <G key={x} transform={`scale(${scale}) translate(${x} 0)`}>
+          <Circle cx={0} cy={22} r={4} fill={INK} fillOpacity={0.75} />
+          <Path d={RING} fill="none" stroke={RING_COLOR} strokeWidth={2.4} strokeLinecap="round" />
+        </G>
       ))}
-    </Canvas>
+    </Svg>
   );
 }
 
@@ -160,12 +158,11 @@ const DOODLES = {
 } as const;
 
 export function Doodle({ name, fill, size = 40, style }: { name: keyof typeof DOODLES; fill?: string; size?: number; style?: StyleProp<ViewStyle> }) {
-  const transform = [{ scale: size / 40 }];
   return (
-    <Canvas style={[{ width: size, height: size }, style]} pointerEvents="none">
-      {fill ? <Path path={DOODLES[name]} color={fill} transform={[{ translateX: 2 }, { translateY: 2 }, ...transform]} /> : null}
-      <Path path={DOODLES[name]} style="stroke" strokeWidth={2} strokeCap="round" strokeJoin="round" color={INK} transform={transform} />
-    </Canvas>
+    <Svg width={size} height={size} viewBox="0 0 40 40" style={style} pointerEvents="none">
+      {fill ? <Path d={DOODLES[name]} fill={fill} transform="translate(1.5 1.5)" /> : null}
+      <Path d={DOODLES[name]} fill="none" stroke={INK} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
   );
 }
 
@@ -173,15 +170,15 @@ export function Doodle({ name, fill, size = 40, style }: { name: keyof typeof DO
 export function Crayon({ width, color }: { width: number; color: string }) {
   const w = width;
   return (
-    <Canvas style={{ width: w, height: 24 }} pointerEvents="none">
+    <Svg width={w} height={24} pointerEvents="none">
       <Path
-        path={`M 8 12 C ${w * 0.3} 6 ${w * 0.7} 7 ${w - 10} 9 C ${w * 0.7} 12 ${w * 0.3} 13 14 17 C ${w * 0.4} 15 ${w * 0.7} 16 ${w - 24} 17`}
-        style="stroke"
+        d={`M 8 12 C ${w * 0.3} 6 ${w * 0.7} 7 ${w - 10} 9 C ${w * 0.7} 12 ${w * 0.3} 13 14 17 C ${w * 0.4} 15 ${w * 0.7} 16 ${w - 24} 17`}
+        fill="none"
+        stroke={color}
         strokeWidth={7}
-        strokeCap="round"
-        strokeJoin="round"
-        color={color}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-    </Canvas>
+    </Svg>
   );
 }
