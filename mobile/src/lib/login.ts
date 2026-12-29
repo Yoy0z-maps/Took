@@ -43,7 +43,7 @@ export async function loginWithApple(): Promise<void> {
 }
 
 /** 내 컴퓨터의 Supabase로 개발할 때만 이름으로 바로 로그인한다. */
-export const canUseTestLogin = __DEV__ && /^http:\/\/(127\.0\.0\.1|localhost):/.test(SUPABASE_URL);
+export const canUseTestLogin = __DEV__ && /^http:\/\/(127\.0\.0\.1|localhost|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(SUPABASE_URL);
 
 export async function loginForTest(name: string): Promise<void> {
   if (!canUseTestLogin) return;

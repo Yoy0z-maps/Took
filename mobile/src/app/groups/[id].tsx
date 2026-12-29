@@ -6,6 +6,7 @@ import { api, type Group, type Round } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useLoad } from '@/lib/useLoad';
 import { showInWidget } from '@/lib/widgetSync';
+import { registerDevice, shouldAskForPush } from '@/push';
 
 const time = (iso: string) =>
   new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -81,6 +82,7 @@ export default function GroupScreen() {
       ) : null}
       {sent && round?.nudge_available_at ? <Note>{sent}</Note> : null}
       <Problem error={nudge.error} />
+      <PushInvite />
       {history.length ? <Title>지난 릴레이</Title> : null}
       {history.map((past) => (
         <Row
@@ -103,6 +105,28 @@ export default function GroupScreen() {
       <Problem error={leave.error} />
       <Button label="그룹 나가기" kind="plain" disabled={leave.busy} onPress={confirmLeave} />
     </Screen>
+  );
+}
+
+/** 알림이 왜 필요한지 먼저 알려 주고, 누르면 운영체제의 권한 창을 띄운다. */
+function PushInvite() {
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    shouldAskForPush().then(setAsking);
+  }, []);
+  if (!asking) return null;
+  return (
+    <Card>
+      <Body>내 차례가 되거나 친구가 툭! 찌르면 알려 드릴까요?</Body>
+      <Button
+        label="알림 받기"
+        kind="plain"
+        onPress={() => {
+          setAsking(false);
+          registerDevice(true);
+        }}
+      />
+    </Card>
   );
 }
 

@@ -95,6 +95,12 @@ async function json<T>(method: string, path: string, body?: object, key?: string
 export const api = {
   me: () => json<Profile>('GET', '/me'),
   saveNickname: (nickname: string) => json<Profile>('PUT', '/me', { nickname }),
+  saveDevice: async (token: string) => {
+    await send('PUT', '/api/v1/me/device', { token });
+  },
+  removeDevice: async (token: string) => {
+    await send('DELETE', '/api/v1/me/device', { token });
+  },
   groups: () => json<Group[]>('GET', '/groups'),
   createGroup: (name: string) => json<Group>('POST', '/groups', { name }),
   joinGroup: (code: string) => json<Group>('POST', '/groups/join', { code }),

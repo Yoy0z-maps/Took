@@ -6,6 +6,7 @@ import { api, type Group } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
+import { forgetDevice } from '@/push';
 
 const open = (group: Group) =>
   router.push({ pathname: '/groups/[id]', params: { id: group.id } });
@@ -75,7 +76,14 @@ export default function Home() {
         onPress={() =>
           Alert.alert('로그아웃할까요?', undefined, [
             { text: '취소', style: 'cancel' },
-            { text: '로그아웃', style: 'destructive', onPress: () => supabase.auth.signOut({ scope: 'local' }) },
+            {
+              text: '로그아웃',
+              style: 'destructive',
+              onPress: async () => {
+                await forgetDevice();
+                await supabase.auth.signOut({ scope: 'local' });
+              },
+            },
           ])
         }
       />

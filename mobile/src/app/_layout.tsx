@@ -6,7 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { INK, Loading, PAPER, Problem, Screen } from '@/components/ui';
 import { SessionProvider, useSession } from '@/lib/session';
 import { refreshWidget } from '@/lib/widgetSync';
-import { onNotificationOpened } from '@/push';
+import { onNotificationOpened, onNotificationReceived, registerDevice } from '@/push';
 
 function Navigation() {
   const { state, retry } = useSession();
@@ -14,13 +14,16 @@ function Navigation() {
 
   useEffect(() => {
     if (!ready) return;
-    const stop = onNotificationOpened((url) => {
+    registerDevice();
+    const stopReceiving = onNotificationReceived(refreshWidget);
+    const stopOpening = onNotificationOpened((url) => {
       const groupId = url.match(/^took:\/\/groups\/([0-9a-f-]+)/)?.[1];
       if (groupId) router.navigate({ pathname: '/groups/[id]', params: { id: groupId } });
     });
     const subscription = AppState.addEventListener('change', (s) => s === 'active' && refreshWidget());
     return () => {
-      stop();
+      stopReceiving();
+      stopOpening();
       subscription.remove();
     };
   }, [ready]);
