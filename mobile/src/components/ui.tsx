@@ -86,9 +86,14 @@ export function Button({ label, onPress, kind = 'main', disabled = false }: Butt
 }
 
 /** 덜 쓰는 동작은 글자만 보여 준다. */
-export function TextButton({ label, onPress }: { label: string; onPress: () => unknown }) {
+export function TextButton({ label, onPress, disabled = false }: { label: string; onPress: () => unknown; disabled?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}>
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.textButton, (pressed || disabled) && styles.pressed]}
+    >
       <Text style={styles.textButtonText}>{label}</Text>
     </Pressable>
   );

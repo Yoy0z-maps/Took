@@ -58,7 +58,8 @@ function Navigation() {
       </Stack.Protected>
       <Stack.Protected guard={ready}>
         <Stack.Screen name="index" options={{ title: '툭!' }} />
-        <Stack.Screen name="groups/[id]" options={{ title: '' }} />
+        <Stack.Screen name="groups/[id]/index" options={{ title: '' }} />
+        <Stack.Screen name="groups/[id]/settings" options={{ title: '설정' }} />
         {/* 옆으로 그리다가 뒤로 가지 않게 한다. */}
         <Stack.Screen name="turns/[id]" options={{ title: '내 차례', gestureEnabled: false }} />
         <Stack.Screen name="rounds/[id]" options={{ title: '결과' }} />

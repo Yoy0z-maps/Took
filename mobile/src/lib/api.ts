@@ -15,17 +15,28 @@ export interface Group {
   join_code: string;
   current_prompt_seq: number;
   next_open_at: string | null;
+  /** 만든 날을 1일째로 센다. */
+  day: number;
+  active: Profile | null;
   members: Profile[];
+}
+export interface Step extends Profile {
+  position: number;
+  status: 'WAITING' | 'ACTIVE' | 'SUBMITTED' | 'SKIPPED';
+  /** 불참해서 내일까지 쉬는 중. */
+  resting: boolean;
 }
 export interface Round {
   round_id: string;
   prompt_seq: number;
+  /** 차례에서 제시어를 본 사람에게만 온다. */
+  prompt: string | null;
   opened_at: string;
-  steps: (Profile & { position: number; status: 'WAITING' | 'ACTIVE' | 'SUBMITTED' })[];
+  steps: Step[];
   my_turn: {
     turn_id: string;
     role: Role;
-    status: 'WAITING' | 'ACTIVE' | 'SUBMITTED' | 'REMOVED';
+    status: 'WAITING' | 'ACTIVE' | 'SUBMITTED' | 'SKIPPED' | 'REMOVED';
   } | null;
   nudge_available_at: string | null;
 }
@@ -45,8 +56,14 @@ export interface PastRound {
   prompt: string;
   guessed_correctly: boolean;
   closed_at: string;
+  comment_count: number;
 }
-export interface Result extends PastRound {
+export interface Comment extends Profile {
+  id: string;
+  body: string;
+  created_at: string;
+}
+export interface Result extends Omit<PastRound, 'comment_count'> {
   steps: { nickname: string; role: Role; text: string | null; drawing_url: string | null }[];
 }
 
@@ -111,6 +128,15 @@ export const api = {
   currentRound: (id: string) => json<Round | null>('GET', `/groups/${id}/rounds/current`),
   history: (id: string) => json<PastRound[]>('GET', `/groups/${id}/rounds`),
   nudge: (id: string) => json<{ next_available_at: string }>('POST', `/groups/${id}/nudge`),
+  sitOut: (id: string) => json<{ rest_until: string | null }>('POST', `/groups/${id}/sit-out`),
+  rotateCode: (id: string) => json<Group>('POST', `/groups/${id}/join-code`),
+  comments: (roundId: string) => json<Comment[]>('GET', `/rounds/${roundId}/comments`),
+  addComment: async (roundId: string, id: string, text: string) => {
+    await send('PUT', `/api/v1/rounds/${roundId}/comments/${id}`, { text });
+  },
+  removeComment: async (id: string) => {
+    await send('DELETE', `/api/v1/comments/${id}`);
+  },
   widget: (id: string) => json<WidgetResponse>('GET', `/groups/${id}/widget`),
   result: (roundId: string) => json<Result>('GET', `/rounds/${roundId}/result`),
   turnInput: (turnId: string) => json<TurnInput>('GET', `/turns/${turnId}/input`),

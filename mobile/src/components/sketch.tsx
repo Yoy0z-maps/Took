@@ -42,7 +42,9 @@ function wobblyBox(width: number, height: number, radius: number, seed: number, 
   corner(r, r, Math.PI);
 
   const random = randomFrom(seed);
-  const p = points.map(([x, y]) => [x + pad + random() * wobble, y + pad + random() * wobble]);
+  // 작은 동그라미가 울퉁불퉁해지지 않게 크기에 맞춰 덜 흔든다.
+  const shake = wobble * Math.min(1, Math.min(w, h) / 80);
+  const p = points.map(([x, y]) => [x + pad + random() * shake, y + pad + random() * shake]);
   const mid = (a: number[], b: number[]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const builder = Skia.PathBuilder.Make();
   const start = mid(p[p.length - 1], p[0]);

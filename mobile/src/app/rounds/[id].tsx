@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
+import { Comments } from '@/components/Comments';
 import { Body, Card, Drawing, Loading, Note, Problem, Screen, Title } from '@/components/ui';
 import { api, type Role } from '@/lib/api';
 import { useLoad } from '@/lib/useLoad';
@@ -35,6 +36,7 @@ export default function ResultScreen() {
           )}
         </Card>
       ))}
+      <Comments roundId={id} />
     </Screen>
   );
 }
