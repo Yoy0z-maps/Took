@@ -1,10 +1,12 @@
 # 툭! (Took!)
 
-앞 사람의 그림을 보고 짐작해서 다시 그리고, 마지막 사람이 제시어를 맞히는 릴레이 게임.
+앞 사람의 그림을 보고 짐작해서 다시 그리고, 마지막 사람이 제시어를 맞히는 릴레이 게임. 그룹마다 그림 대결, 4초 챌린지, 라이어 게임도 켤 수 있다.
 
 - 기획과 규칙: [docs/PRD.md](docs/PRD.md)
+- 새 게임 3종, 툭AI, 공유 카드: [docs/GAMES.md](docs/GAMES.md)
 - 서버: `supabase/` (DB 스키마, API 함수, 예약 작업)
 - 앱: `mobile/` (Expo). 로그인, 그룹, 그리기와 맞히기, 결과, 홈 위젯
+- 웹: `web/` (이용약관, 개인정보처리방침, 제시어 검수). GitHub Pages로 연다
 - 나중에 FastAPI로 옮기는 방법: [docs/FASTAPI.md](docs/FASTAPI.md)
 - `backend/`: 지금은 쓰지 않는 FastAPI 구현. 확장할 때 출발점으로 쓴다
 
@@ -19,7 +21,7 @@ supabase functions serve --env-file supabase/functions/.env
 curl http://127.0.0.1:56321/functions/v1/api/health
 ```
 
-로컬에서 예약 작업까지 돌리려면 Vault에 `took_api_url`(`http://kong:8000/functions/v1/api`)과 `took_cron_secret`(위의 값)을 넣는다. 제시어 생성까지 하려면 `supabase/functions/.env`에 `OPENAI_API`도 넣는다.
+로컬에서 예약 작업까지 돌리려면 Vault에 `took_api_url`(`http://kong:8000/functions/v1/api`)과 `took_cron_secret`(위의 값)을 넣는다. 제시어 생성과 툭AI까지 하려면 `supabase/functions/.env`에 `OPENAI_API`도 넣는다. 새 게임의 제시어 알림은 `DISCORD_WEBHOOK`과 `REVIEW_PAGE`(검수 페이지 주소)로 보낸다.
 
 ## 앱 실행
 
@@ -60,7 +62,13 @@ supabase login
 ./supabase/deploy.sh
 ```
 
+루트의 `.env`에 `OPENAI_API`와 `DISCORD_WEBHOOK`이 있어야 한다. 둘 다 비밀 값이므로 git에 넣지 않는다.
+
+웹 페이지는 저장소 Settings의 Pages에서 Source를 GitHub Actions로 바꿔 두면 `web/`이 바뀔 때 배포된다. 약관과 개인정보처리방침은 초안이므로 `[ ]`로 표시한 곳을 채우고 확인을 받은 뒤 출시한다.
+
 ## 매주 제시어 운영
+
+릴레이의 제시어다. 새 게임의 제시어는 디스코드 알림의 링크에서 검수한다([docs/GAMES.md](docs/GAMES.md)).
 
 매주 월요일 10:00에 OpenAI로 7개가 자동 생성된다(OpenAI 요금 발생). 검수는 Supabase 화면에서 한다.
 
@@ -72,4 +80,4 @@ supabase login
 
 ## 아직 없는 것
 
-실제 소셜 로그인 확인, Expo 프로젝트와 푸시 키, 앱이 닫혀 있을 때의 위젯 갱신, 가입 코드 시도 횟수 제한, 신고·차단·계정 삭제.
+실제 소셜 로그인 확인, Expo 프로젝트와 푸시 키, 앱이 닫혀 있을 때의 위젯 갱신, 가입 코드 시도 횟수 제한, 계정 삭제와 차단, 릴레이 그림 신고, 신고한 그림 자동으로 숨기기.
