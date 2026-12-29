@@ -1,8 +1,10 @@
-import * as Apple from 'expo-apple-authentication';
 import { useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
-import { Button, Field, INK, Note, Problem, Screen, useAction } from '@/components/ui';
+import { StyleSheet, Text, View } from 'react-native';
+import { Crayon, Doodle } from '@/components/sketch';
+import { SocialButtons } from '@/components/SocialButtons';
+import { Button, Field, Note, Problem, Screen, useAction } from '@/components/ui';
 import { canUseTestLogin, loginForTest, loginWithApple, loginWithBrowser } from '@/lib/login';
+import { CRAYON, HAND, INK, SOFT } from '@/theme';
 
 export default function Login() {
   const { busy, error, run } = useAction();
@@ -10,21 +12,20 @@ export default function Login() {
   return (
     <Screen>
       <View style={styles.hero}>
+        <Doodle name="cloud" fill={CRAYON.blue} size={64} style={{ position: 'absolute', top: 70, left: 18 }} />
+        <Doodle name="star" fill={CRAYON.yellow} size={44} style={{ position: 'absolute', top: 96, right: 34 }} />
+        <Doodle name="heart" fill={CRAYON.pink} size={34} style={{ position: 'absolute', top: 214, left: 36 }} />
+        <Doodle name="pencil" fill={CRAYON.green} size={56} style={{ position: 'absolute', top: 226, right: 42 }} />
         <Text style={styles.logo}>툭!</Text>
+        <Crayon width={150} color={CRAYON.yellow} />
         <Text style={styles.tagline}>친구끼리 이어 그리는 릴레이</Text>
       </View>
       <Problem error={error} />
-      <Button label="카카오로 시작하기" disabled={busy} onPress={() => run(() => loginWithBrowser('kakao'))} />
-      <Button label="Google로 시작하기" disabled={busy} onPress={() => run(() => loginWithBrowser('google'))} />
-      {Platform.OS === 'ios' ? (
-        <Apple.AppleAuthenticationButton
-          buttonType={Apple.AppleAuthenticationButtonType.CONTINUE}
-          buttonStyle={Apple.AppleAuthenticationButtonStyle.BLACK}
-          cornerRadius={25}
-          style={styles.apple}
-          onPress={() => run(loginWithApple)}
-        />
-      ) : null}
+      <Text style={styles.start}>간편하게 시작하기</Text>
+      <SocialButtons
+        disabled={busy}
+        onPress={(provider) => run(() => (provider === 'apple' ? loginWithApple() : loginWithBrowser(provider)))}
+      />
       {canUseTestLogin ? (
         <View style={styles.test}>
           <Note>개발용 로그인 (영문 이름, 로컬 서버에서만 보여요)</Note>
@@ -42,9 +43,9 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', paddingTop: 120, paddingBottom: 48, gap: 8 },
-  logo: { fontSize: 72, fontWeight: '900', color: INK },
-  tagline: { fontSize: 17, color: INK },
-  apple: { height: 50 },
-  test: { marginTop: 24, gap: 10 },
+  hero: { alignItems: 'center', paddingTop: 110, paddingBottom: 56 },
+  logo: { fontFamily: HAND, letterSpacing: -5.6, fontSize: 124, lineHeight: 140, color: INK },
+  tagline: { fontFamily: HAND, letterSpacing: -1.0, fontSize: 22, color: INK, marginTop: 10 },
+  start: { fontFamily: HAND, letterSpacing: -0.8, fontSize: 18, color: SOFT, textAlign: 'center' },
+  test: { marginTop: 32, gap: 10 },
 });

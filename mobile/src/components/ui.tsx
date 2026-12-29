@@ -12,13 +12,10 @@ import {
   type TextInputProps,
   View,
 } from 'react-native';
+import { Paper, SketchBox } from '@/components/sketch';
 import { fullUrl } from '@/lib/api';
 import { useSession } from '@/lib/session';
-
-export const INK = '#2B2118';
-export const PAPER = '#FFF4DC';
-export const RED = '#E4572E';
-const SOFT = '#7A6A52';
+import { CRAYON, HAND, INK, PAPER, RED, SOFT } from '@/theme';
 
 interface ScreenProps extends PropsWithChildren {
   onRefresh?: () => void;
@@ -27,23 +24,25 @@ interface ScreenProps extends PropsWithChildren {
 
 export function Screen({ children, onRefresh, refreshing = false }: ScreenProps) {
   return (
-    <ScrollView
-      style={styles.screen}
-      automaticallyAdjustKeyboardInsets
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={styles.content}
-      refreshControl={onRefresh && <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-    >
-      {children}
-    </ScrollView>
+    <View style={styles.screen}>
+      <Paper />
+      <ScrollView
+        automaticallyAdjustKeyboardInsets
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+        refreshControl={onRefresh && <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        {children}
+      </ScrollView>
+    </View>
   );
 }
 
 export const Title = ({ children }: PropsWithChildren) => <Text style={styles.title}>{children}</Text>;
 export const Body = ({ children }: PropsWithChildren) => <Text style={styles.body}>{children}</Text>;
 export const Note = ({ children }: PropsWithChildren) => <Text style={styles.note}>{children}</Text>;
-export const Card = ({ children }: PropsWithChildren) => <View style={styles.card}>{children}</View>;
+export const Card = ({ children }: PropsWithChildren) => <SketchBox style={styles.card}>{children}</SketchBox>;
 
 export function Problem({ error, onRetry }: { error: Error | null; onRetry?: () => void }) {
   if (!error) return null;
@@ -68,38 +67,46 @@ interface ButtonProps {
   disabled?: boolean;
 }
 
+const FILL = { main: CRAYON.yellow, nudge: RED, plain: 'white' };
+
 export function Button({ label, onPress, kind = 'main', disabled = false }: ButtonProps) {
-  const color = kind === 'plain' ? INK : 'white';
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        styles[kind],
-        (pressed || disabled) && { opacity: disabled ? 0.4 : 0.7 },
-      ]}
+      style={({ pressed }) => [disabled && { opacity: 0.4 }, pressed && styles.pressed]}
     >
-      <Text style={[styles.buttonText, { color }]}>{label}</Text>
+      <SketchBox fill={FILL[kind]} radius={24} style={styles.button}>
+        <Text style={[styles.buttonText, kind === 'nudge' && { color: 'white' }]}>{label}</Text>
+      </SketchBox>
+    </Pressable>
+  );
+}
+
+/** 덜 쓰는 동작은 글자만 보여 준다. */
+export function TextButton({ label, onPress }: { label: string; onPress: () => unknown }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}>
+      <Text style={styles.textButtonText}>{label}</Text>
     </Pressable>
   );
 }
 
 export const Field = (props: TextInputProps) => (
-  <TextInput placeholderTextColor="#A8987C" style={styles.field} {...props} />
+  <SketchBox lineWidth={1.4} radius={14}>
+    <TextInput placeholderTextColor="#BDB2A3" style={styles.field} {...props} />
+  </SketchBox>
 );
 
 export function Row({ title, detail, onPress }: { title: string; detail?: ReactNode; onPress: () => void }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]}
-    >
-      <Text style={styles.rowTitle}>{title}</Text>
-      {detail ? <Text style={styles.note}>{detail}</Text> : null}
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => pressed && styles.pressed}>
+      <SketchBox style={styles.card}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        {typeof detail === 'string' ? <Text style={styles.note}>{detail}</Text> : detail}
+      </SketchBox>
     </Pressable>
   );
 }
@@ -137,20 +144,20 @@ export function useAction() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: PAPER },
-  content: { padding: 16, paddingBottom: 48, gap: 14 },
-  title: { fontSize: 26, fontWeight: '800', color: INK },
-  body: { fontSize: 17, lineHeight: 25, color: INK },
-  note: { fontSize: 14, lineHeight: 20, color: SOFT },
-  card: { backgroundColor: 'white', borderRadius: 20, padding: 16, gap: 8 },
-  rowTitle: { fontSize: 18, fontWeight: '700', color: INK },
-  problem: { backgroundColor: '#FBDDD3', borderRadius: 16, padding: 14, gap: 10 },
-  problemText: { color: '#8A2A10', fontSize: 15 },
+  content: { padding: 18, paddingTop: 8, paddingBottom: 48, gap: 14 },
+  title: { fontFamily: HAND, letterSpacing: -1.4, fontSize: 32, lineHeight: 38, color: INK },
+  body: { fontFamily: HAND, letterSpacing: -0.9, fontSize: 20, lineHeight: 27, color: INK },
+  note: { fontFamily: HAND, letterSpacing: -0.8, fontSize: 17, lineHeight: 23, color: SOFT },
+  card: { paddingHorizontal: 18, paddingVertical: 14, gap: 6 },
+  rowTitle: { fontFamily: HAND, letterSpacing: -1.1, fontSize: 24, lineHeight: 30, color: INK },
+  pressed: { opacity: 0.7, transform: [{ translateY: 2 }] },
+  problem: { backgroundColor: '#FFE3DB', borderRadius: 16, padding: 14, gap: 10 },
+  problemText: { fontFamily: HAND, letterSpacing: -0.8, color: '#9C3518', fontSize: 18 },
   loading: { flex: 1, minHeight: 200, alignItems: 'center', justifyContent: 'center', backgroundColor: PAPER },
-  button: { minHeight: 50, borderRadius: 25, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
-  main: { backgroundColor: INK },
-  nudge: { backgroundColor: RED },
-  plain: { backgroundColor: 'white', borderWidth: 1.5, borderColor: '#E8D9B5' },
-  buttonText: { fontSize: 16, fontWeight: '700' },
-  field: { backgroundColor: 'white', borderWidth: 1.5, borderColor: '#E8D9B5', borderRadius: 16, minHeight: 52, paddingHorizontal: 16, fontSize: 17, color: INK },
-  drawing: { width: '100%', aspectRatio: 1, borderRadius: 20, backgroundColor: 'white' },
+  button: { minHeight: 54, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontFamily: HAND, letterSpacing: -1.0, fontSize: 22, color: INK },
+  textButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  textButtonText: { fontFamily: HAND, letterSpacing: -0.8, fontSize: 18, color: SOFT, textDecorationLine: 'underline' },
+  field: { minHeight: 52, paddingHorizontal: 16, fontFamily: HAND, letterSpacing: -0.9, fontSize: 21, color: INK },
+  drawing: { width: '100%', aspectRatio: 1, borderRadius: 14, backgroundColor: 'white' },
 });

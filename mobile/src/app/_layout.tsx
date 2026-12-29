@@ -1,11 +1,14 @@
+import { Gaegu_700Bold } from '@expo-google-fonts/gaegu/700Bold';
+import { useFonts } from 'expo-font';
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { INK, Loading, PAPER, Problem, Screen } from '@/components/ui';
+import { Loading, Problem, Screen } from '@/components/ui';
 import { SessionProvider, useSession } from '@/lib/session';
 import { refreshWidget } from '@/lib/widgetSync';
+import { HAND, INK, PAPER } from '@/theme';
 import { onNotificationOpened, onNotificationReceived, registerDevice } from '@/push';
 
 function Navigation() {
@@ -42,6 +45,7 @@ function Navigation() {
         headerStyle: { backgroundColor: PAPER },
         headerShadowVisible: false,
         headerTintColor: INK,
+        headerTitleStyle: { fontFamily: HAND, fontSize: 22 },
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: PAPER },
       }}
@@ -65,6 +69,9 @@ function Navigation() {
 }
 
 export default function Layout() {
+  // 글꼴을 못 읽어도 앱은 열려야 하므로 오류가 나면 기본 글꼴로 보여 준다.
+  const [fontReady, fontError] = useFonts({ Gaegu_700Bold });
+  if (!fontReady && !fontError) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SessionProvider>

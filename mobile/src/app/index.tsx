@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert } from 'react-native';
-import { Body, Button, Card, Field, Loading, Note, Problem, Row, Screen, Title, useAction } from '@/components/ui';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Avatars } from '@/components/Avatars';
+import { Crayon, Doodle } from '@/components/sketch';
+import { Body, Button, Card, Field, Loading, Note, Problem, Row, Screen, TextButton, Title, useAction } from '@/components/ui';
 import { api, type Group } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
 import { forgetDevice } from '@/push';
+import { CRAYON } from '@/theme';
 
 const open = (group: Group) =>
   router.push({ pathname: '/groups/[id]', params: { id: group.id } });
@@ -22,13 +25,17 @@ export default function Home() {
   if (!groups && !error) return <Loading />;
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
-      <Title>{profile?.nickname}님, 안녕!</Title>
+      <View>
+        <Title>{profile?.nickname}님, 안녕!</Title>
+        <Crayon width={130} color={CRAYON.yellow} />
+        <Doodle name="pencil" fill={CRAYON.pink} size={46} style={styles.pencil} />
+      </View>
       <Problem error={error} onRetry={reload} />
       {groups?.map((group) => (
         <Row
           key={group.id}
           title={group.name}
-          detail={group.members.map((m) => m.nickname).join(', ')}
+          detail={<Avatars names={group.members.map((m) => m.nickname)} />}
           onPress={() => open(group)}
         />
       ))}
@@ -61,6 +68,7 @@ export default function Home() {
         <Problem error={create.error} />
         <Button
           label="그룹 만들기"
+          kind="plain"
           disabled={create.busy || !name.trim()}
           onPress={() =>
             create.run(async () => {
@@ -70,9 +78,8 @@ export default function Home() {
           }
         />
       </Card>
-      <Button
+      <TextButton
         label="로그아웃"
-        kind="plain"
         onPress={() =>
           Alert.alert('로그아웃할까요?', undefined, [
             { text: '취소', style: 'cancel' },
@@ -90,3 +97,7 @@ export default function Home() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  pencil: { position: 'absolute', right: 8, top: 4 },
+});

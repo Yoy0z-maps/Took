@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SketchBox, Spiral } from '@/components/sketch';
+import { CRAYON, HAND, INK } from '@/theme';
 import { DrawingCanvas } from './DrawingCanvas';
 import type { Stroke } from './strokes';
 
@@ -17,6 +19,9 @@ const WIDTHS: [string, number][] = [
   ['굵게', 64],
 ];
 
+/** 종이 테두리와 그림판 사이의 틈. */
+const FRAME = 6;
+
 interface Props {
   strokes: Stroke[];
   /** 빠르게 이어 그려도 선이 빠지지 않도록 바꾸는 함수를 넘긴다. */
@@ -24,7 +29,7 @@ interface Props {
 }
 
 export function DrawingPad({ strokes, onChange }: Props) {
-  const size = useWindowDimensions().width - 32;
+  const size = useWindowDimensions().width - 36 - FRAME * 2;
   const [color, setColor] = useState(COLORS[0][1]);
   const [width, setWidth] = useState(WIDTHS[1][1]);
   const chip = (label: string, onPress: () => void, on = false) => (
@@ -33,20 +38,24 @@ export function DrawingPad({ strokes, onChange }: Props) {
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       onPress={onPress}
-      style={[styles.chip, on && styles.chipOn]}
     >
-      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+      <SketchBox fill={on ? CRAYON.yellow : 'white'} lineWidth={1.5} radius={16} style={styles.chip}>
+        <Text style={styles.chipText}>{label}</Text>
+      </SketchBox>
     </Pressable>
   );
   return (
     <>
-      <DrawingCanvas
-        size={size}
-        color={color}
-        width={width}
-        strokes={strokes}
-        onStroke={(points) => onChange((all) => [...all, { color, width, points }])}
-      />
+      <SketchBox radius={12} style={styles.page}>
+        <Spiral width={size} />
+        <DrawingCanvas
+          size={size}
+          color={color}
+          width={width}
+          strokes={strokes}
+          onStroke={(points) => onChange((all) => [...all, { color, width, points }])}
+        />
+      </SketchBox>
       <View style={styles.row}>
         {COLORS.map(([name, value]) => (
           <Pressable
@@ -55,8 +64,16 @@ export function DrawingPad({ strokes, onChange }: Props) {
             accessibilityRole="button"
             accessibilityState={{ selected: value === color }}
             onPress={() => setColor(value)}
-            style={[styles.color, { backgroundColor: value }, value === color && styles.colorOn]}
-          />
+          >
+            <SketchBox
+              fill={value}
+              lineWidth={value === color ? 3.4 : 1.4}
+              radius={23}
+              style={[styles.color, value === color && styles.colorOn]}
+            >
+              {name === '지우개' ? <Text style={styles.eraser}>지우개</Text> : null}
+            </SketchBox>
+          </Pressable>
         ))}
       </View>
       <View style={styles.row}>
@@ -68,11 +85,11 @@ export function DrawingPad({ strokes, onChange }: Props) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  color: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: '#E8D9B5' },
-  colorOn: { borderColor: '#2B2118', borderWidth: 4 },
-  chip: { paddingHorizontal: 14, minHeight: 44, justifyContent: 'center', borderRadius: 22, backgroundColor: 'white' },
-  chipOn: { backgroundColor: '#2B2118' },
-  chipText: { color: '#2B2118', fontSize: 14, fontWeight: '600' },
-  chipTextOn: { color: 'white' },
+  page: { padding: FRAME, paddingTop: 2 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
+  color: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
+  colorOn: { transform: [{ translateY: -4 }] },
+  eraser: { fontFamily: HAND, letterSpacing: -0.6, fontSize: 13, color: INK },
+  chip: { paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
+  chipText: { fontFamily: HAND, letterSpacing: -0.9, color: INK, fontSize: 19 },
 });

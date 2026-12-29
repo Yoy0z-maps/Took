@@ -78,9 +78,10 @@ export default function TurnScreen() {
         <Card>
           <Note>{input.kind === 'PROMPT' ? '오늘의 제시어' : '앞 사람이 적은 글'}</Note>
           <Title>{input.text}</Title>
+          <Body>{TASK[input.role]}</Body>
         </Card>
       )}
-      <Body>{TASK[input.role]}</Body>
+      {input.drawing_url ? <Body>{TASK[input.role]}</Body> : null}
       {drawing ? (
         <DrawingPad strokes={draft.strokes} onChange={(update) => setDraft((d) => ({ ...d, strokes: update(d.strokes) }))} />
       ) : (
