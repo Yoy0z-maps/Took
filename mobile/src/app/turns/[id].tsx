@@ -73,7 +73,11 @@ export default function TurnScreen() {
   return (
     <Screen>
       {input.drawing_url ? (
-        <Drawing path={input.drawing_url} label="앞 사람이 그린 그림" />
+        <Card>
+          <Note>앞 사람이 그린 그림</Note>
+          <Drawing path={input.drawing_url} label="앞 사람이 그린 그림" />
+          <Body>{TASK[input.role]}</Body>
+        </Card>
       ) : (
         <Card>
           <Note>{input.kind === 'PROMPT' ? '오늘의 제시어' : '앞 사람이 적은 글'}</Note>
@@ -81,7 +85,6 @@ export default function TurnScreen() {
           <Body>{TASK[input.role]}</Body>
         </Card>
       )}
-      {input.drawing_url ? <Body>{TASK[input.role]}</Body> : null}
       {drawing ? (
         <DrawingPad strokes={draft.strokes} onChange={(update) => setDraft((d) => ({ ...d, strokes: update(d.strokes) }))} />
       ) : (
