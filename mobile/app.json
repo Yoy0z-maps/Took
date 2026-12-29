@@ -8,12 +8,12 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.johnhan.took",
+      "bundleIdentifier": "com.yoy0zmaps.took",
       "supportsTablet": false,
       "usesAppleSignIn": true
     },
     "android": {
-      "package": "com.johnhan.took",
+      "package": "com.yoy0zmaps.took",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -27,7 +27,7 @@
       [
         "expo-widgets",
         {
-          "groupIdentifier": "group.com.johnhan.took",
+          "groupIdentifier": "group.com.yoy0zmaps.took",
           "enableAndroid": true,
           "widgets": [
             {
