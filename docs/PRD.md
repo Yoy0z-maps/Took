@@ -241,7 +241,7 @@ stateDiagram-v2
 - 블러는 서버에서 처리한다. 차례가 아닌 사람에게는 원본을 보내지 않으므로 앱을 뜯어봐도 볼 수 없다. 이미 참여한 사람도 완성 전에는 흐리게 보인다. 24px로 줄였을 때는 그림을 알아볼 수 있어서 6px까지 줄인다.
 - 위젯에서는 서버를 직접 부를 수 없다. 툭! 버튼을 누르면 앱이 열리면서 찌른다. iOS 작은 위젯에는 버튼을 따로 둘 수 없어 누르면 그룹 화면만 열린다.
 - 툭! 버튼은 [3.6](#36-툭-찌르기)의 제한을 그대로 따르고, 아직 이르면 가능한 시각을 표시한다.
-- 위젯 갱신 시점은 운영체제가 조절하므로 즉시 바뀌지 않을 수 있다. 푸시와 앱 실행 때 함께 갱신한다.
+- 위젯 갱신 시점은 운영체제가 조절하므로 즉시 바뀌지 않을 수 있다. 앱을 열 때와 앱을 보는 중에 푸시가 올 때 갱신한다. 앱이 닫혀 있을 때 푸시로 갱신하는 기능은 아직 없다.
 
 ## 4. 기능 요구사항
 
@@ -354,8 +354,8 @@ MVP의 ‘말’은 **텍스트로 작성하는 힌트 또는 문장**으로 해
 | Object Storage | Supabase Storage (비공개 버킷) | 그림 원본과 흐린 미리보기 |
 | Home widget | expo-widgets | iOS/Android 홈 위젯. 시뮬레이터와 에뮬레이터에서 표시와 버튼 동작을 확인했다 |
 | Prompt generation | OpenAI API (구조화 출력, 모델은 설정값) | 주간 제시어 후보 생성, 매주 월요일 10:00 자동 실행 |
-| Scheduler | pg_cron + pg_net | 공개 시각이 된 라운드 열기, 제시어 생성, 알림 outbox 처리(예정) |
-| Push | Expo Notifications 후보 | APNs/FCM 연계, 푸시 영수증 처리 |
+| Scheduler | pg_cron + pg_net | 공개 시각이 된 라운드 열기, 제시어 생성, 푸시 발송과 영수증 확인 |
+| Push | Expo Notifications + Expo 푸시 서비스 | APNs/FCM 전달, 영수증 확인. 자격증명은 Expo 프로젝트에 올린다 |
 | Observability | 구조화 로그, Sentry 후보, Amplitude 후보 | 오류·성능 및 익명화된 행동 이벤트 |
 | CI/CD | `supabase/deploy.sh`, 이후 GitHub Actions 후보 | 마이그레이션, 비밀값, 함수 배포 |
 
@@ -370,11 +370,11 @@ flowchart LR
     B -->|토큰 서명 확인| A
     B -->|트랜잭션| D[(PostgreSQL)]
     B -->|검증한 그림 저장·조회| S[(비공개 Storage)]
-    C[pg_cron] -->|라운드 열기, 제시어 생성| B
+    C[pg_cron] -->|라운드 열기, 푸시 발송, 제시어 생성| B
     B -->|주 7개 생성| L[OpenAI]
     J[관리자, Supabase 화면] -->|검수·배포| D
-    B -.->|예정: outbox 발송| N[푸시 제공자]
-    N -.-> M
+    B -->|outbox 발송| N[Expo 푸시 서비스]
+    N -->|APNs, FCM| M
 ```
 
 ### 6.3 책임 및 데이터 흐름
@@ -465,12 +465,14 @@ erDiagram
 | turns | id, round_id, user_id, position, role, status, input_kind, input_turn_id, activated_at, submitted_at | UNIQUE(round_id, position), UNIQUE(round_id, user_id), 라운드당 ACTIVE 1개. 활성화할 때 볼 수 있는 입력을 고정 |
 | submissions | turn_id, kind, body, image_key, content_hash, idempotency_key | PK(turn_id). 글과 그림 중 하나만 존재 |
 | nudges | id, turn_id, sender_id, created_at | 툭! 기록과 재전송 간격 계산 |
-| notification_outbox | id, event_key, kind, recipient_id, payload, status | UNIQUE(event_key). 게임 진행과 같은 트랜잭션에서 저장 |
+| notification_outbox | id, event_key, kind, recipient_id, payload, status, attempts, next_attempt_at | UNIQUE(event_key). 게임 진행과 같은 트랜잭션에서 저장. PENDING → SENT, SKIPPED, FAILED |
+| device_tokens | token, user_id, updated_at | PK(token). 한 기기는 마지막에 로그인한 사람의 것, 한 사람당 최대 10개 |
+| push_tickets | id, token, created_at | 15분 뒤 영수증을 확인하고 지운다 |
 | app_settings | first_prompt_date | 1번 제시어의 날짜. 행은 하나뿐이며 출시할 때 출시일로 바꾼다 |
 
 함수 `publish_prompts()`는 승인된 제시어에 순번을 붙여 배포하고, 뷰 `prompt_stock`은 남은 일수를 보여준다. 둘 다 관리자만 쓸 수 있다.
 
-앞으로 추가할 테이블: device_tokens(푸시 기기), reports(신고), blocks(차단). outbox의 재시도 횟수와 임대 컬럼은 발송 작업자를 만들 때 추가한다.
+앞으로 추가할 테이블: reports(신고), blocks(차단).
 
 - UUID ID와 UTC timestamptz를 쓴다. 제시어만 순번이 필요하므로 정수를 쓴다.
 - 모든 테이블에 RLS를 켜고 정책을 두지 않아, 앱에 들어가는 공개 키로는 테이블을 읽거나 쓸 수 없다.
@@ -536,7 +538,8 @@ sequenceDiagram
 - 가입, 탈퇴, 라운드 열기, 제출, 툭!은 모두 그룹 행 하나를 잠가 순서대로 처리한다. 그룹이 최대 5명이므로 잠금을 더 잘게 나누지 않는다.
 - 같은 Idempotency-Key와 같은 내용의 재시도는 원래 성공 결과를 돌려준다. 다른 내용이거나 다른 키면 충돌로 응답한다.
 - 예약 작업은 1분마다 공개 시각이 지난 그룹을 찾는다. 여러 개가 동시에 돌거나 잠시 멈췄다 살아나도 라운드는 한 번만 열린다.
-- outbox는 최소 1회 전송이므로 드물게 같은 푸시가 중복될 수 있다. 툭!은 보내기 직전에 아직 그 사람의 차례인지 확인한다.
+- 푸시는 1분마다 보내므로 최대 1분쯤 늦게 도착한다. 실패하면 간격을 늘려 6번까지 시도한다.
+- outbox는 최소 1회 전송이므로 드물게 같은 푸시가 중복될 수 있다. 차례 알림과 툭!은 보내기 직전에 아직 그 사람의 차례인지 확인하고, 나간 멤버와 하루가 지난 알림은 보내지 않는다.
 
 ## 9. API 계약
 

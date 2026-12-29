@@ -34,7 +34,13 @@ npx expo run:ios      # 또는 npx expo run:android
 
 로컬 서버(`supabase status`의 주소와 키)를 쓰는 개발 빌드에는 이름만으로 들어가는 테스트 로그인이 보인다. Android 에뮬레이터는 `adb reverse tcp:56321 tcp:56321`을 한 번 실행해야 로컬 서버에 닿는다. 구글·카카오·애플 로그인은 Supabase와 각 회사 콘솔 설정이 끝나야 동작한다.
 
-Android 푸시는 Firebase 설정 파일을 넣어야 동작한다.
+실제 푸시를 받으려면 Expo 프로젝트가 필요하다. 아직 만들지 않았으므로 앱은 푸시를 등록하지 못한다는 경고만 남기고 계속 동작한다.
+
+1. `mobile`에서 `npx eas-cli init`으로 Expo 프로젝트를 만든다. `app.json`에 프로젝트 ID가 들어간다.
+2. `npx eas-cli credentials`로 iOS 푸시 키(APNs)를 올린다.
+3. Android는 Firebase 프로젝트의 `google-services.json`을 앱에 넣고, FCM V1 서비스 계정 키를 Expo에 올린다.
+
+이 키들은 git에 넣지 않는다.
 
 ## 테스트
 
@@ -66,4 +72,4 @@ supabase login
 
 ## 아직 없는 것
 
-실제 소셜 로그인 확인, 푸시 실제 발송(지금은 `notification_outbox`에 쌓이기만 한다), 가입 코드 시도 횟수 제한, 신고·차단·계정 삭제.
+실제 소셜 로그인 확인, Expo 프로젝트와 푸시 키, 앱이 닫혀 있을 때의 위젯 갱신, 가입 코드 시도 횟수 제한, 신고·차단·계정 삭제.
