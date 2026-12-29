@@ -26,6 +26,7 @@ export async function prepareDatabase(): Promise<Sql> {
   );
   await sql.unsafe(`
     create schema auth; create table auth.users (id uuid primary key);
+    create table auth.audit_log_entries (payload json);
     create schema storage; create table storage.buckets
       (id text, name text, public bool, file_size_limit bigint, allowed_mime_types text[]);`);
   for (
@@ -35,6 +36,7 @@ export async function prepareDatabase(): Promise<Sql> {
       "20261229000500_sit_out_and_comments",
       "20261229000600_avatars",
       "20261230000000_games",
+      "20261230000300_account_deletion",
     ]
   ) {
     const file = new URL(`../../migrations/${name}.sql`, import.meta.url);
@@ -87,6 +89,9 @@ export class World {
   /** 디스코드로 보낸 메시지 */
   discord: Json[] = [];
   random = Math.random;
+  /** 로그인 계정 삭제가 실패하는 상황 */
+  authDown = false;
+  appleCodes: string[] = [];
   app;
 
   constructor(readonly sql: Sql) {
@@ -99,6 +104,11 @@ export class World {
       },
       verifyToken: (token) =>
         token.length === 36 ? Promise.resolve(token) : Promise.reject(new Error("bad token")),
+      deleteLogin: async (user) => {
+        if (this.authDown) throw new Error("auth down");
+        await this.sql`delete from auth.users where id = ${user}`;
+      },
+      revokeApple: (code) => Promise.resolve(Boolean(this.appleCodes.push(code))),
       askLlm: () => Promise.resolve(this.candidates),
       push: {
         send: (messages) => {

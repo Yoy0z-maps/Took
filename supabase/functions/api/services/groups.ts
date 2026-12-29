@@ -20,7 +20,8 @@ export function cleanName(value: unknown, limit: number, label: string): string 
 export async function saveProfile(db: Db, userId: string, nickname: string) {
   await db`
     insert into profiles (id, nickname) values (${userId}, ${nickname})
-    on conflict (id) do update set nickname = excluded.nickname`;
+    on conflict (id) do update set nickname = excluded.nickname
+    where profiles.deleted_at is null`;
 }
 
 /** 약관에 동의한다. 툭AI에게 그림을 보내는 것은 선택이고 언제든 바꿀 수 있다. */
@@ -50,13 +51,14 @@ export async function myAccount(db: Db, userId: string) {
   const [row] = await db`
     select id as user_id, nickname, avatar_id, ai_consent,
       terms_version is not distinct from ${TERMS_VERSION} as terms_agreed
-    from profiles where id = ${userId}`;
+    from profiles where id = ${userId} and deleted_at is null`;
   if (!row) throw notFound();
   return { ...row, terms_version: TERMS_VERSION };
 }
 
 export async function requireProfile(db: Db, userId: string) {
-  const [profile] = await db`select 1 from profiles where id = ${userId}`;
+  const [profile] = await db`
+    select 1 from profiles where id = ${userId} and deleted_at is null`;
   if (!profile) throw conflict("PROFILE_REQUIRED", "먼저 닉네임을 정해 주세요.");
 }
 

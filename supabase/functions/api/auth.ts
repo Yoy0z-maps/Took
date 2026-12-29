@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { DomainError } from "./errors.ts";
 
@@ -13,6 +14,15 @@ export function supabaseAuth(supabaseUrl: string): VerifyToken {
       requiredClaims: ["sub", "exp"],
     });
     return payload.sub!;
+  };
+}
+
+/** 로그인 계정을 지운다. 이미 지운 계정이면 그대로 넘어간다. */
+export function loginRemover(supabaseUrl: string, secretKey: string) {
+  const { auth } = createClient(supabaseUrl, secretKey, { auth: { persistSession: false } });
+  return async (userId: string) => {
+    const { error } = await auth.admin.deleteUser(userId);
+    if (error && error.code !== "user_not_found") throw error;
   };
 }
 

@@ -1,6 +1,7 @@
 import { type Context, Hono } from "hono";
 import { cors } from "hono/cors";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { RevokeApple } from "./apple.ts";
 import { authenticate, type VerifyToken } from "./auth.ts";
 import type { Sql } from "./db.ts";
 import { MAX_BYTES, processDrawing } from "./domain/drawing.ts";
@@ -9,6 +10,7 @@ import { DomainError, invalid, notFound } from "./errors.ts";
 import type { PushService } from "./expoPush.ts";
 import type { GameAi } from "./gameAi.ts";
 import { requireMember } from "./services/access.ts";
+import * as accounts from "./services/accounts.ts";
 import { runNextJob } from "./services/aiJobs.ts";
 import * as avatars from "./services/avatars.ts";
 import * as comments from "./services/comments.ts";
@@ -28,6 +30,8 @@ export interface Deps {
   sql: Sql;
   store: DrawingStore;
   verifyToken: VerifyToken;
+  deleteLogin: accounts.DeleteLogin;
+  revokeApple: RevokeApple;
   askLlm: AskLlm;
   gameAi: GameAi;
   reviewer: gameReview.Reviewer;
@@ -84,6 +88,13 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     const nickname = groups.cleanName((await body(c)).nickname, 20, "닉네임");
     await groups.saveProfile(sql, c.get("userId"), nickname);
     return c.json(await groups.myAccount(sql, c.get("userId")));
+  });
+  // apple_code는 Apple로 로그인한 사람이 지우기 직전에 다시 확인하고 받은 코드다.
+  v1.post("/me/delete", async (c) => {
+    const { apple_code } = await body(c);
+    const revoked = typeof apple_code === "string" && await deps.revokeApple(apple_code);
+    await accounts.deleteAccount(sql, store, deps.deleteLogin, c.get("userId"), now());
+    return c.json({ apple_revoked: revoked });
   });
   v1.put("/me/avatar", async (c) => {
     await avatars.setAvatar(sql, store, c.get("userId"), await uploadedFile(c));
@@ -329,6 +340,9 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     const queued = await stockPrompts(sql, now());
     const asked = await gameReview.askForReview(sql, deps.reviewer, now());
     return c.json({ queued, asked });
+  });
+  internal.post("/erase-accounts", async (c) => {
+    return c.json({ erased: await accounts.eraseAccounts(sql, store, deps.deleteLogin, now()) });
   });
   internal.post("/generate-prompts", async (c) => {
     const week = await generateWeek(sql, deps.askLlm);

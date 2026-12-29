@@ -22,10 +22,11 @@ export async function setAvatar(
     with before as (select id, avatar_id from profiles where id = ${userId} for update)
     update profiles p set avatar_id = ${avatarId} from before
     where p.id = before.id returning before.avatar_id as old`;
-  if (old) {
-    await store.remove(keyOf(old)).catch((e) => console.error("avatar cleanup failed", old, e));
-  }
+  if (old) await removeAvatarFile(store, old);
 }
+
+export const removeAvatarFile = (store: DrawingStore, avatarId: string) =>
+  store.remove(keyOf(avatarId)).catch((e) => console.error("avatar cleanup failed", avatarId, e));
 
 /** 추측할 수 없는 ID를 아는 로그인한 사람만 받는다. ID는 같은 그룹의 응답에만 들어 있다. */
 export async function avatarKey(db: Db, avatarId: string): Promise<string> {

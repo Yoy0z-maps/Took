@@ -117,7 +117,7 @@ export async function nudge(db: Db, senderId: string, groupId: string, now: Date
     kind: "NUDGE",
     to: turn.user_id,
     body: `툭! ${sender.nickname}님이 기다리고 있어. 네 차례야!`,
-    data: { group_id: groupId, turn_id: turn.id },
+    data: { group_id: groupId, turn_id: turn.id, sender_id: senderId },
   }, now);
   return nudgeAvailableAt(turn.activated_at!, now);
 }

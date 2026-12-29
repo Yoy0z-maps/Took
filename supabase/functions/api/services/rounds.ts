@@ -152,13 +152,17 @@ export async function dropParticipant(db: Db, group: Group, userId: string, now:
   await db`update turns set status = 'REMOVED' where id = ${mine.id}`;
   const next = await planWithout(db, turns, mine);
   if (next.roles) return await applyPlan(db, round, next, now);
-  // 추측할 그림을 만들 수 없다. 같은 제시어로 다음 날 다시 시작한다.
+  await cancelRound(db, round, now); // 추측할 그림을 만들 수 없다.
+}
+
+/** 릴레이를 그만두고 같은 제시어로 다음 날 다시 시작한다. */
+export async function cancelRound(db: Db, round: Round, now: Date) {
   await db`
     update turns set status = 'REMOVED'
     where round_id = ${round.id} and status in ('WAITING', 'ACTIVE')`;
   await db`
     update rounds set status = 'CANCELLED', closed_at = ${now} where id = ${round.id}`;
-  await scheduleNext(db, group.id, now);
+  await scheduleNext(db, round.group_id, now);
 }
 
 /**

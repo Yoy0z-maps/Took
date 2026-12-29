@@ -12,6 +12,10 @@ OPENAI=$(value OPENAI_API)
 DISCORD=$(value DISCORD_WEBHOOK)
 # 제시어 검수 페이지. web/ 폴더를 GitHub Pages로 올린 주소다.
 REVIEW_PAGE=https://yoy0z-maps.github.io/Took/review/
+# Apple로 로그인한 계정을 지울 때 쓰는 열쇠(선택). .env와 같은 폴더의 AuthKey_<키 ID>.p8 파일이다.
+APPLE_TEAM=$(value APPLE_TEAM_ID)
+APPLE_KEY=$(value APPLE_KEY_ID)
+APPLE_FILE=$(dirname "$(readlink .env || echo .env)")/AuthKey_$APPLE_KEY.p8
 [ -n "$REF" ] && [ -n "$SUPABASE_DB_PASSWORD" ] && [ -n "$OPENAI" ] && [ -n "$DISCORD" ] || { echo ".env 값을 확인하세요."; exit 1; }
 
 # 비밀값은 명령줄 인자로 넘기지 않고, 끝나면 지우는 임시 파일로만 넘긴다.
@@ -19,6 +23,13 @@ umask 077
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 CRON=$(openssl rand -hex 24)
 printf 'OPENAI_API=%s\nCRON_SECRET=%s\nDISCORD_WEBHOOK=%s\nREVIEW_PAGE=%s\n' "$OPENAI" "$CRON" "$DISCORD" "$REVIEW_PAGE" > "$TMP/secrets.env"
+if [ -n "$APPLE_KEY" ]; then
+  [ -n "$APPLE_TEAM" ] && [ -f "$APPLE_FILE" ] || { echo "APPLE_TEAM_ID와 $APPLE_FILE 파일을 확인하세요."; exit 1; }
+  printf 'APPLE_TEAM_ID=%s\nAPPLE_KEY_ID=%s\nAPPLE_PRIVATE_KEY="%s"\n' "$APPLE_TEAM" "$APPLE_KEY" \
+    "$(awk '{printf "%s\\n", $0}' "$APPLE_FILE")" >> "$TMP/secrets.env"
+else
+  echo "Apple 열쇠가 없어, Apple 계정 연결은 이용자가 직접 끊도록 안내합니다."
+fi
 cat > "$TMP/vault.sql" <<SQL
 delete from vault.secrets where name in ('took_api_url', 'took_cron_secret');
 select vault.create_secret('$URL/functions/v1/api', 'took_api_url') is not null
