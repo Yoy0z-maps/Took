@@ -4,6 +4,7 @@
 
 - 기획과 규칙: [docs/PRD.md](docs/PRD.md)
 - 서버: `supabase/` (DB 스키마, API 함수, 예약 작업)
+- 앱: `mobile/` (Expo). 지금은 그리기, 위젯, 푸시를 확인하는 임시 화면만 있다
 - 나중에 FastAPI로 옮기는 방법: [docs/FASTAPI.md](docs/FASTAPI.md)
 - `backend/`: 지금은 쓰지 않는 FastAPI 구현. 확장할 때 출발점으로 쓴다
 
@@ -19,6 +20,18 @@ curl http://127.0.0.1:56321/functions/v1/api/health
 ```
 
 로컬에서 예약 작업까지 돌리려면 Vault에 `took_api_url`(`http://kong:8000/functions/v1/api`)과 `took_cron_secret`(위의 값)을 넣는다. 제시어 생성까지 하려면 `supabase/functions/.env`에 `OPENAI_API`도 넣는다.
+
+## 앱 실행
+
+위젯과 푸시 때문에 Expo Go로는 실행할 수 없고 개발 빌드가 필요하다. `ios/`와 `android/`는 자동으로 만들어지므로 직접 고치지 않는다.
+
+```bash
+cd mobile
+npm install
+npx expo run:ios      # 또는 npx expo run:android
+```
+
+Android 푸시는 Firebase 설정 파일을 넣어야 동작한다.
 
 ## 테스트
 
@@ -50,4 +63,4 @@ supabase login
 
 ## 아직 없는 것
 
-모바일 앱과 위젯 화면, 푸시 실제 발송(지금은 `notification_outbox`에 쌓이기만 한다), 가입 코드 시도 횟수 제한, 신고·차단·계정 삭제.
+로그인·그룹·참여 화면, 위젯과 서버 연결, 푸시 실제 발송(지금은 `notification_outbox`에 쌓이기만 한다), 가입 코드 시도 횟수 제한, 신고·차단·계정 삭제.
