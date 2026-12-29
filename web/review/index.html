@@ -22,6 +22,7 @@
       const token = location.hash.slice(1);
       const $ = (id) => document.getElementById(id);
       const chosen = new Map();
+      const LANGUAGES = { en: '영어', ja: '일본어', 'zh-Hans': '중국어 간체', 'zh-Hant': '중국어 번체' };
 
       async function call(method, body) {
         const r = await fetch(API, {
@@ -64,7 +65,25 @@
             const row = make('div', '', $('list'), 'prompt');
             const words = make('div', '', row);
             make('b', p.keyword, words);
-            make('p', p.category + (p.liar_hint ? ` · 라이어 힌트: ${p.liar_hint}` : ''), words);
+            const detail = (v) => [v.category, v.liar_hint && `라이어 힌트: ${v.liar_hint}`].filter(Boolean).join(' · ');
+            if (p.added) make('p', '이미 쓰는 제시어예요. 버리면 한국어로만 계속 써요.', words, 'soft');
+            if (detail(p)) make('p', detail(p), words);
+            for (const [language, name] of Object.entries(LANGUAGES)) {
+              const v = p.versions?.[language];
+              if (v === undefined) continue;
+              const box = make('div', '', words, 'version');
+              make('small', name, box);
+              if (!v) {
+                make('p', '이 언어로는 쓰지 않아요.', box, 'soft');
+                continue;
+              }
+              const text = make('div', '', box);
+              text.lang = language;
+              make('b', v.keyword, text);
+              if (detail(v)) make('p', detail(v), text);
+              if (v.aliases.length) make('p', `(${v.aliases.join(', ')})`, text);
+              make('p', v.note, box, 'soft');
+            }
             const choices = make('div', '', row, 'choices');
             const yes = make('button', '사용', choices);
             const no = make('button', '버리기', choices, 'no');

@@ -1,4 +1,7 @@
 import { assert, assertEquals as eq } from "@std/assert";
+import { answerKey } from "../api/domain/text.ts";
+import type { Version } from "../api/domain/versions.ts";
+import { findVersionProblem, waitingForReview } from "../api/services/localize.ts";
 import { ERRORS, type Language, LANGUAGES, MODE_NAMES, PUSH, TRANSLATED } from "../api/i18n.ts";
 import { addGamePrompts, prepareDatabase, version, World } from "./world.ts";
 
@@ -272,4 +275,34 @@ scenario("탈퇴한 친구와 지운 그림도 보는 사람의 언어로 보인
   eq([(await read()).nickname, (await read()).text], ["Former friend", "This drawing was deleted"]);
   w.languages.delete(order[1]);
   eq([(await read()).nickname, (await read()).text], ["탈퇴한 친구", "지운 그림이에요"]);
+});
+
+Deno.test({
+  name: "처음 내보낸 제시어의 언어별 초안은 규칙을 지키고 검수 전에는 보이지 않는다",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: async () => {
+    await World.create(sql);
+    await sql`truncate prompts restart identity cascade`;
+    for (const name of ["20261229000100_first_prompts", "20261231000100_first_prompt_versions"]) {
+      await sql.unsafe(
+        await Deno.readTextFile(new URL(`../../migrations/${name}.sql`, import.meta.url)),
+      );
+    }
+    const rows = await sql<{ text: string; drafts: Record<string, Version>; versions: object }[]>`
+      select text, drafts, versions from prompts order by seq`;
+    eq(rows.length, 14);
+    for (const l of TRANSLATED) {
+      for (const { text, drafts, versions } of rows) {
+        eq(versions, {});
+        eq(findVersionProblem("RELAY", l, drafts[l]), null, `${text} ${l}`);
+        assert(drafts[l].note, `${text} ${l}`);
+      }
+      const answers = rows.flatMap((
+        r,
+      ) => [...new Set([r.drafts[l].keyword, ...r.drafts[l].aliases].map(answerKey))]);
+      eq(new Set(answers).size, answers.length, l); // 다른 제시어의 답과 겹치지 않는다
+    }
+    eq((await waitingForReview(sql)).length, 14);
+  },
 });
