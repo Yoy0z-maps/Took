@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatars';
 import { SketchPage } from '@/components/sketch';
 import { Button, Drawing, Note, Problem, Screen, TextButton, Title, useAction } from '@/components/ui';
-import { api, type Profile } from '@/lib/api';
+import { AiConsentSwitch } from '@/components/Agreements';
+import { api, type Me } from '@/lib/api';
 import { pickPhoto, saveAvatar } from '@/lib/avatar';
 import { useSession } from '@/lib/session';
 import { useLoad } from '@/lib/useLoad';
@@ -14,7 +15,7 @@ export default function ProfileScreen() {
   const { busy, error: failed, run } = useAction();
   if (!profile) return null;
 
-  const change = (work: () => Promise<Profile | null>) =>
+  const change = (work: () => Promise<Me | null>) =>
     run(async () => {
       const next = await work();
       if (next) setProfile(next);
@@ -39,6 +40,7 @@ export default function ProfileScreen() {
       />
       <Button label="새로 그리기" kind="plain" disabled={busy} onPress={() => router.push('/profile/draw')} />
       {profile.avatar_id ? <TextButton label="사진 지우기" disabled={busy} onPress={() => change(api.removeAvatar)} /> : null}
+      {profile.ai_consent === undefined ? null : <AiConsentSwitch />}
       <Title>내가 그린 그림</Title>
       <Problem error={error} onRetry={reload} />
       {drawings?.length ? <Note>누르면 프로필 사진이 돼요.</Note> : null}

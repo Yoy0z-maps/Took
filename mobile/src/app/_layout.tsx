@@ -56,15 +56,22 @@ function Navigation() {
       <Stack.Protected guard={state === 'needsNickname'}>
         <Stack.Screen name="nickname" options={{ title: '닉네임' }} />
       </Stack.Protected>
+      <Stack.Protected guard={state === 'needsTerms'}>
+        <Stack.Screen name="terms" options={{ title: '약관 동의' }} />
+      </Stack.Protected>
       <Stack.Protected guard={ready}>
         <Stack.Screen name="index" options={{ title: '툭!' }} />
-        <Stack.Screen name="profile/index" options={{ title: '프로필 사진' }} />
+        <Stack.Screen name="profile/index" options={{ title: '프로필' }} />
         <Stack.Screen name="profile/draw" options={{ title: '프로필 그리기' }} />
         <Stack.Screen name="groups/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="groups/[id]/settings" options={{ title: '설정' }} />
         {/* 옆으로 그리다가 뒤로 가지 않게 한다. */}
         <Stack.Screen name="turns/[id]" options={{ title: '내 차례', gestureEnabled: false }} />
         <Stack.Screen name="rounds/[id]" options={{ title: '결과' }} />
+        <Stack.Screen name="groups/[id]/games" options={{ title: '게임' }} />
+        <Stack.Screen name="games/[id]/index" options={{ title: '' }} />
+        <Stack.Screen name="games/[id]/draw" options={{ title: '', gestureEnabled: false }} />
+        <Stack.Screen name="games/[id]/share" options={{ title: '공유하기' }} />
       </Stack.Protected>
       <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
     </Stack>

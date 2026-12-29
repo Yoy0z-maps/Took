@@ -1,6 +1,8 @@
 import { fetch } from 'expo/fetch';
 import { File, Paths } from 'expo-file-system';
+import type { Stroke } from '@/drawing/strokes';
 import type { WidgetResponse } from '@/widget/content';
+import type { GameFeedback, GameMode, GameView, PastGame, TodayGames } from './games';
 import { supabase, SUPABASE_URL } from './supabase';
 
 /** HINT와 DESCRIBE는 예전 릴레이의 기록에만 남아 있다. */
@@ -9,6 +11,13 @@ export interface Profile {
   user_id: string;
   nickname: string;
   avatar_id: string | null;
+}
+/** 내 계정. 예전 서버는 동의 항목을 주지 않으므로 없을 수 있다. */
+export interface Me extends Profile {
+  terms_agreed?: boolean;
+  terms_version?: number;
+  /** 내 그림을 툭AI(OpenAI)에게 보여 줘도 되는가. */
+  ai_consent?: boolean;
 }
 export interface MyDrawing {
   drawing_url: string;
@@ -25,6 +34,8 @@ export interface Group {
   day: number;
   active: Profile | null;
   members: Profile[];
+  /** 그룹 목록에서만 온다. 지금 내가 할 수 있는 게임의 수. */
+  games_to_do?: number;
 }
 export interface Step extends Profile {
   position: number;
@@ -125,8 +136,9 @@ async function json<T>(method: string, path: string, body?: object, key?: string
 }
 
 export const api = {
-  me: () => json<Profile>('GET', '/me'),
-  saveNickname: (nickname: string) => json<Profile>('PUT', '/me', { nickname }),
+  me: () => json<Me>('GET', '/me'),
+  saveNickname: (nickname: string) => json<Me>('PUT', '/me', { nickname }),
+  saveConsent: (consent: { terms_version?: number; ai?: boolean }) => json<Me>('PUT', '/me/consent', consent),
   saveDevice: async (token: string) => {
     await send('PUT', '/api/v1/me/device', { token });
   },
@@ -160,8 +172,24 @@ export const api = {
     json<Submitted>('POST', `/turns/${turnId}/text`, { text }, turnId),
   submitDrawing: (turnId: string, png: Uint8Array) =>
     json<Submitted>('POST', `/turns/${turnId}/drawing`, pngForm(`turn-${turnId}`, png), turnId),
-  saveAvatar: (png: Uint8Array) => json<Profile>('PUT', '/me/avatar', pngForm('avatar', png)),
-  removeAvatar: () => json<Profile>('DELETE', '/me/avatar'),
+  saveAvatar: (png: Uint8Array) => json<Me>('PUT', '/me/avatar', pngForm('avatar', png)),
+  removeAvatar: () => json<Me>('DELETE', '/me/avatar'),
   myDrawings: () => json<MyDrawing[]>('GET', '/me/drawings'),
+  games: (groupId: string) => json<TodayGames>('GET', `/groups/${groupId}/games`),
+  saveGames: (groupId: string, games: GameMode[], ai_judge: boolean) =>
+    json<TodayGames>('PUT', `/groups/${groupId}/games`, { games, ai_judge }),
+  pastGames: (groupId: string) => json<PastGame[]>('GET', `/groups/${groupId}/games/history`),
+  game: (id: string) => json<GameView>('GET', `/games/${id}`),
+  startGame: (id: string) => json<{ draw_ms_left: number }>('POST', `/games/${id}/start`),
+  // 한 사람이 한 번만 낼 수 있어, 같은 그림을 다시 보내도 한 번만 반영된다.
+  submitGameDrawing: (id: string, png: Uint8Array) =>
+    json<GameView>('POST', `/games/${id}/drawing`, pngForm(`game-${id}`, png)),
+  submitGameStrokes: (id: string, strokes: Stroke[]) =>
+    json<GameView>('POST', `/games/${id}/strokes`, { strokes }),
+  skipGame: (id: string) => json<GameView>('POST', `/games/${id}/skip`),
+  voteGame: (id: string, candidate: string) => json<GameView>('POST', `/games/${id}/vote`, { candidate }),
+  sendGameFeedback: async (id: string, kind: GameFeedback['kind'], value: string) => {
+    await send('POST', `/api/v1/games/${id}/feedback`, { kind, value });
+  },
   image: async (path: string) => (await send('GET', path)).bytes(),
 };

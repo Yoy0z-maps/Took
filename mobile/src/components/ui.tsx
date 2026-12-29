@@ -39,9 +39,9 @@ export function Screen({ children, onRefresh, refreshing = false }: ScreenProps)
   );
 }
 
-export const Title = ({ children }: PropsWithChildren) => <Text style={styles.title}>{children}</Text>;
-export const Body = ({ children }: PropsWithChildren) => <Text style={styles.body}>{children}</Text>;
-export const Note = ({ children }: PropsWithChildren) => <Text style={styles.note}>{children}</Text>;
+export const Title = ({ children }: PropsWithChildren) => <Text lineBreakStrategyIOS="hangul-word" style={styles.title}>{children}</Text>;
+export const Body = ({ children }: PropsWithChildren) => <Text lineBreakStrategyIOS="hangul-word" style={styles.body}>{children}</Text>;
+export const Note = ({ children }: PropsWithChildren) => <Text lineBreakStrategyIOS="hangul-word" style={styles.note}>{children}</Text>;
 export const Card = ({ children }: PropsWithChildren) => <SketchBox style={styles.card}>{children}</SketchBox>;
 
 export function Problem({ error, onRetry }: { error: Error | null; onRetry?: () => void }) {

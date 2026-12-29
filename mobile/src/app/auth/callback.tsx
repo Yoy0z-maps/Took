@@ -7,6 +7,7 @@ export default function Callback() {
   const { state } = useSession();
   if (state === 'signedOut') return <Redirect href="/login" />;
   if (state === 'needsNickname') return <Redirect href="/nickname" />;
+  if (state === 'needsTerms') return <Redirect href="/terms" />;
   if (state === 'ready') return <Redirect href="/" />;
   return <Loading />;
 }
