@@ -15,10 +15,16 @@ type WidgetState = "PROMPT" | "MY_TURN" | "LATEST_DRAWING" | "WAITING" | "COMPLE
 const drawingUrl = (turnId: string, blurred = false) =>
   `/api/v1/drawings/${turnId}${blurred ? "/blurred" : ""}`;
 
-async function nicknames(db: Db, userIds: string[]): Promise<Map<string, string>> {
-  const rows = await db<{ id: string; nickname: string }[]>`
-    select id, nickname from profiles where id in ${db(userIds)}`;
-  return new Map(rows.map((r) => [r.id, r.nickname]));
+interface Person {
+  user_id: string;
+  nickname: string;
+  avatar_id: string | null;
+}
+
+async function people(db: Db, userIds: string[]): Promise<Map<string, Person>> {
+  const rows = await db<Person[]>`
+    select id as user_id, nickname, avatar_id from profiles where id in ${db(userIds)}`;
+  return new Map(rows.map((r) => [r.user_id, r]));
 }
 
 async function latestDrawing(db: Db, roundId: string): Promise<Turn | null> {
@@ -30,11 +36,11 @@ async function latestDrawing(db: Db, roundId: string): Promise<Turn | null> {
 
 export async function groupDetail(db: Db, groupId: string, now: Date) {
   const [group] = await db<Group[]>`select * from groups where id = ${groupId}`;
-  const members = await db<{ user_id: string; nickname: string }[]>`
-    select m.user_id, p.nickname from group_members m join profiles p on p.id = m.user_id
+  const members = await db<Person[]>`
+    select m.user_id, p.nickname, p.avatar_id from group_members m join profiles p on p.id = m.user_id
     where m.group_id = ${groupId} and m.left_at is null order by m.joined_at`;
-  const [active] = await db<{ user_id: string; nickname: string }[]>`
-    select t.user_id, p.nickname from turns t join rounds r on r.id = t.round_id
+  const [active] = await db<Person[]>`
+    select t.user_id, p.nickname, p.avatar_id from turns t join rounds r on r.id = t.round_id
     join profiles p on p.id = t.user_id
     where r.group_id = ${groupId} and r.status = 'IN_PROGRESS' and t.status = 'ACTIVE'`;
   return {
@@ -67,7 +73,7 @@ export async function currentRoundView(db: Db, userId: string, groupId: string, 
   const round = await currentRound(db, groupId);
   if (!round) return null;
   const turns = (await turnsOf(db, round.id)).filter((t) => t.status !== "REMOVED");
-  const names = await nicknames(db, turns.map((t) => t.user_id));
+  const who = await people(db, turns.map((t) => t.user_id));
   const mine = turns.find((t) => t.user_id === userId);
   const active = turns.find((t) => t.status === "ACTIVE");
   return {
@@ -77,8 +83,7 @@ export async function currentRoundView(db: Db, userId: string, groupId: string, 
     opened_at: round.opened_at,
     steps: turns.map((t, i) => ({
       position: i + 1,
-      user_id: t.user_id,
-      nickname: names.get(t.user_id),
+      ...who.get(t.user_id)!,
       status: t.status,
       resting: isResting(t, now),
     })),
@@ -106,7 +111,7 @@ export async function widget(db: Db, userId: string, groupId: string) {
     if (!turn) return;
     view.drawing_url = drawingUrl(turn.id, blurred);
     view.blurred = blurred;
-    view.drawing_by = (await nicknames(db, [turn.user_id])).get(turn.user_id)!;
+    view.drawing_by = (await people(db, [turn.user_id])).get(turn.user_id)!.nickname;
   };
 
   const round = await currentRound(db, groupId);
@@ -123,7 +128,7 @@ export async function widget(db: Db, userId: string, groupId: string) {
 
   const turns = await turnsOf(db, round.id);
   const active = turns.find((t) => t.status === "ACTIVE")!;
-  view.active_nickname = (await nicknames(db, [active.user_id])).get(active.user_id)!;
+  view.active_nickname = (await people(db, [active.user_id])).get(active.user_id)!.nickname;
   if (active.user_id !== userId) {
     const drawing = await latestDrawing(db, round.id);
     view.state = drawing ? "LATEST_DRAWING" : "WAITING";
@@ -199,6 +204,23 @@ export async function result(db: Db, userId: string, roundId: string) {
       drawing_url: s.image_key ? drawingUrl(s.turn_id) : null,
     })),
   };
+}
+
+/** 프로필 사진으로 고를 수 있는, 완성된 릴레이에서 내가 그린 그림. 진행 중인 그림은 답이 새므로 뺀다. */
+export async function myDrawings(db: Db, userId: string) {
+  const rows = await db<{ id: string; prompt_text: string }[]>`
+    select t.id, r.prompt_text from turns t
+    join submissions s on s.turn_id = t.id join rounds r on r.id = t.round_id
+    join group_members m on m.group_id = r.group_id and m.user_id = t.user_id and m.left_at is null
+    where t.user_id = ${userId} and s.kind = 'DRAWING' and r.status = 'COMPLETED'
+    order by r.closed_at desc limit 60`;
+  return rows.map((r) => ({ drawing_url: drawingUrl(r.id), prompt: r.prompt_text }));
+}
+
+export async function profile(db: Db, userId: string): Promise<Person> {
+  const person = (await people(db, [userId])).get(userId);
+  if (!person) throw notFound();
+  return person;
 }
 
 export function turnInputView(turn: Turn, text: string | null) {

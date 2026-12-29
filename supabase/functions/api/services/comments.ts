@@ -11,7 +11,7 @@ export async function listComments(db: Db, userId: string, roundId: string) {
   await requireResult(db, userId, roundId);
   return [
     ...await db`
-      select c.id, c.user_id, p.nickname, c.body, c.created_at
+      select c.id, c.user_id, p.nickname, p.avatar_id, c.body, c.created_at
       from comments c join profiles p on p.id = c.user_id
       where c.round_id = ${roundId} order by c.created_at, c.id`,
   ];

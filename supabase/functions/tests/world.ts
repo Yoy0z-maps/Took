@@ -30,6 +30,7 @@ export async function prepareDatabase(): Promise<Sql> {
       "20261229000000_schema",
       "20261229000300_push",
       "20261229000500_sit_out_and_comments",
+      "20261229000600_avatars",
     ]
   ) {
     const file = new URL(`../../migrations/${name}.sql`, import.meta.url);
@@ -78,6 +79,7 @@ export class World {
       store: {
         put: (key, png) => Promise.resolve(void this.files.set(key, png)),
         get: (key) => Promise.resolve(this.files.get(key)!),
+        remove: (key) => Promise.resolve(void this.files.delete(key)),
       },
       verifyToken: (token) =>
         token.length === 36 ? Promise.resolve(token) : Promise.reject(new Error("bad token")),

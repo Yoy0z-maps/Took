@@ -6,6 +6,7 @@ import { MAX_BYTES, processDrawing } from "./domain/drawing.ts";
 import { DomainError, invalid, notFound } from "./errors.ts";
 import type { PushService } from "./expoPush.ts";
 import { requireMember } from "./services/access.ts";
+import * as avatars from "./services/avatars.ts";
 import * as comments from "./services/comments.ts";
 import * as groups from "./services/groups.ts";
 import { type AskLlm, generateWeek } from "./services/prompts.ts";
@@ -47,6 +48,15 @@ function idempotencyKey(c: Context): string {
   return key;
 }
 
+async function uploadedFile(c: Context): Promise<Uint8Array> {
+  if (Number(c.req.header("Content-Length") ?? 0) > MAX_BYTES + 10_000) {
+    throw new DomainError(413, "FILE_TOO_LARGE", "그림 파일이 너무 커요.");
+  }
+  const { file } = await c.req.parseBody().catch(() => ({ file: null }));
+  if (!(file instanceof File)) throw invalid("그림 파일이 필요해요.");
+  return new Uint8Array(await file.arrayBuffer());
+}
+
 const png = (data: Uint8Array) =>
   new Response(data as BodyInit, {
     headers: { "Content-Type": "image/png", "Cache-Control": "private, no-store" },
@@ -59,17 +69,25 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     await next();
   });
 
-  v1.get("/me", async (c) => {
-    const [me] = await sql`select id as user_id, nickname from profiles where id = ${
-      c.get("userId")
-    }`;
-    if (!me) throw notFound();
-    return c.json(me);
-  });
+  v1.get("/me", async (c) => c.json(await viewing.profile(sql, c.get("userId"))));
   v1.put("/me", async (c) => {
     const nickname = groups.cleanName((await body(c)).nickname, 20, "닉네임");
     await groups.saveProfile(sql, c.get("userId"), nickname);
-    return c.json({ user_id: c.get("userId"), nickname });
+    return c.json(await viewing.profile(sql, c.get("userId")));
+  });
+  v1.put("/me/avatar", async (c) => {
+    await avatars.setAvatar(sql, store, c.get("userId"), await uploadedFile(c));
+    return c.json(await viewing.profile(sql, c.get("userId")));
+  });
+  v1.delete("/me/avatar", async (c) => {
+    await avatars.setAvatar(sql, store, c.get("userId"), null);
+    return c.json(await viewing.profile(sql, c.get("userId")));
+  });
+  v1.get("/me/drawings", async (c) => c.json(await viewing.myDrawings(sql, c.get("userId"))));
+  v1.get("/avatars/:avatar", async (c) => {
+    const response = png(await store.get(await avatars.avatarKey(sql, id(c, "avatar"))));
+    response.headers.set("Cache-Control", "private, max-age=604800, immutable");
+    return response;
   });
 
   // 이 기기의 푸시 토큰. 앱을 켤 때마다 등록하고 로그아웃할 때 지운다.
@@ -173,12 +191,7 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   });
   v1.post("/turns/:turn/drawing", async (c) => {
     const key = idempotencyKey(c);
-    if (Number(c.req.header("Content-Length") ?? 0) > MAX_BYTES + 10_000) {
-      throw new DomainError(413, "FILE_TOO_LARGE", "그림 파일이 너무 커요.");
-    }
-    const { file } = await c.req.parseBody().catch(() => ({ file: null }));
-    if (!(file instanceof File)) throw invalid("그림 파일이 필요해요.");
-    const drawing = processDrawing(new Uint8Array(await file.arrayBuffer()));
+    const drawing = processDrawing(await uploadedFile(c));
     const done = await sql.begin((tx) =>
       turns.submit(tx, store, c.get("userId"), id(c, "turn"), drawing, key, now())
     );

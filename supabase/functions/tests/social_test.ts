@@ -1,5 +1,5 @@
 import { assertEquals as eq } from "@std/assert";
-import { prepareDatabase, PROMPTS, World } from "./world.ts";
+import { drawing, prepareDatabase, PROMPTS, World } from "./world.ts";
 
 const sql = await prepareDatabase();
 const scenario = (name: string, run: (w: World) => Promise<void>) =>
@@ -151,4 +151,38 @@ scenario("진행 중인 릴레이에는 댓글을 달 수 없다", async (w) => 
   await w.tick(21);
   const { round_id } = await w.current(group, users[0]);
   eq(await w.fails(409, users[0], "GET", `/rounds/${round_id}/comments`), "ROUND_NOT_FINISHED");
+});
+
+scenario("프로필 사진을 바꾸면 친구에게 보이고 예전 파일은 지운다", async (w) => {
+  const { group, users: [a, b] } = await finished(w);
+  const upload = (png: Uint8Array, expect = 200) => {
+    const form = new FormData();
+    form.set("file", new File([png as BlobPart], "a.png", { type: "image/png" }));
+    return w.call(a, "PUT", "/me/avatar", { form, expect });
+  };
+  const avatars = () => [...w.files.keys()].filter((k) => k.startsWith("avatars/"));
+  const first = (await upload(drawing())).avatar_id;
+  const second = (await upload(drawing(false, 100))).avatar_id;
+  eq(avatars(), [`avatars/${second}.png`]);
+  await w.fails(404, b, "GET", `/avatars/${first}`);
+  await w.call(b, "GET", `/avatars/${second}`);
+  const { members } = await w.call(b, "GET", `/groups/${group}`);
+  eq(members.find((m: { user_id: string }) => m.user_id === a).avatar_id, second);
+  await upload(new Uint8Array(50), 422);
+  eq((await w.call(a, "PUT", "/me", { json: { nickname: "새이름" } })).avatar_id, second);
+  eq((await w.call(a, "DELETE", "/me/avatar")).avatar_id, null);
+  eq(avatars(), []);
+});
+
+scenario("완성된 릴레이의 내 그림만 고를 수 있다", async (w) => {
+  const { group, users } = await w.group(2);
+  await w.tick(21);
+  const [first, second] = await w.order(group, users[0]);
+  await w.play(group, first);
+  eq(await w.call(first, "GET", "/me/drawings"), []);
+  await w.play(group, second);
+  const [mine] = await w.call(first, "GET", "/me/drawings");
+  eq(mine.prompt, PROMPTS[0]);
+  await w.call(first, "GET", mine.drawing_url.replace("/api/v1", ""));
+  eq(await w.call(second, "GET", "/me/drawings"), []);
 });
