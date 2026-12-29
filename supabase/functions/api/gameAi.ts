@@ -77,10 +77,12 @@ const text = { type: "string" };
 
 export function openAiGames(apiKey: string, model: string): GameAi {
   // 실패하면 작업이 나중에 다시 부르므로 여기서는 재시도하지 않는다.
-  const client = new OpenAI({ apiKey, timeout: 100_000, maxRetries: 0 });
+  // 키가 없어도 서버는 켜져야 하므로 처음 쓸 때 만든다.
+  let made: OpenAI | undefined;
+  const client = () => made ??= new OpenAI({ apiKey, timeout: 100_000, maxRetries: 0 });
   type Input = OpenAI.Responses.ResponseInputMessageContentList;
   async function ask(name: string, instructions: string, input: string | Input, schema: object) {
-    const response = await client.responses.create({
+    const response = await client().responses.create({
       model,
       instructions,
       input: [{
@@ -209,7 +211,7 @@ comment는 친구들이 보고 웃을 코멘트다. 그림에 실제로 보이�
 
   /** 화면에 그대로 나가는 문장은 한 번 더 거른다. */
   async function requireSafe(comment: string) {
-    const { results } = await client.moderations.create({
+    const { results } = await client().moderations.create({
       model: "omni-moderation-latest",
       input: comment || " ",
     });
