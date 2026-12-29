@@ -1,5 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { SketchPage } from '@/components/sketch';
 import { Body, Button, Card, Drawing, Field, Loading, Note, Problem, Screen, Title, useAction } from '@/components/ui';
 import { DrawingPad } from '@/drawing/DrawingPad';
 import { renderPng, type Stroke } from '@/drawing/strokes';
@@ -73,11 +75,11 @@ export default function TurnScreen() {
   return (
     <Screen>
       {input.drawing_url ? (
-        <Card>
+        <SketchPage style={styles.page}>
           <Note>앞 사람이 그린 그림</Note>
           <Drawing path={input.drawing_url} label="앞 사람이 그린 그림" />
           <Body>{TASK[input.role]}</Body>
-        </Card>
+        </SketchPage>
       ) : (
         <Card>
           <Note>{input.kind === 'PROMPT' ? '오늘의 제시어' : '앞 사람이 적은 글'}</Note>
@@ -101,3 +103,5 @@ export default function TurnScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({ page: { paddingHorizontal: 10, paddingBottom: 10, gap: 4 } });

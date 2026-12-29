@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatars';
-import { SketchBox } from '@/components/sketch';
+import { SketchPage } from '@/components/sketch';
 import { Button, Drawing, Note, Problem, Screen, TextButton, Title, useAction } from '@/components/ui';
 import { api, type Profile } from '@/lib/api';
 import { pickPhoto, saveAvatar } from '@/lib/avatar';
@@ -52,9 +52,9 @@ export default function ProfileScreen() {
             onPress={() => change(async () => saveAvatar(await api.image(drawing.drawing_url)))}
             style={({ pressed }) => [styles.cell, pressed && { opacity: 0.6 }]}
           >
-            <SketchBox radius={14} style={styles.frame}>
+            <SketchPage scale={0.5}>
               <Drawing path={drawing.drawing_url} label={`${drawing.prompt} 그림`} />
-            </SketchBox>
+            </SketchPage>
           </Pressable>
         ))}
       </View>
@@ -66,5 +66,4 @@ const styles = StyleSheet.create({
   me: { alignItems: 'center', gap: 4, paddingVertical: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   cell: { width: '30.5%' },
-  frame: { padding: 6 },
 });

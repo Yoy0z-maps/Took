@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SketchBox, Spiral } from '@/components/sketch';
+import { SketchBox, SketchPage } from '@/components/sketch';
 import { CRAYON, HAND, INK } from '@/theme';
 import { DrawingCanvas } from './DrawingCanvas';
 import type { Stroke } from './strokes';
@@ -46,8 +46,7 @@ export function DrawingPad({ strokes, onChange }: Props) {
   );
   return (
     <>
-      <SketchBox radius={12} style={styles.page}>
-        <Spiral width={size} />
+      <SketchPage>
         <DrawingCanvas
           size={size}
           color={color}
@@ -55,7 +54,7 @@ export function DrawingPad({ strokes, onChange }: Props) {
           strokes={strokes}
           onStroke={(points) => onChange((all) => [...all, { color, width, points }])}
         />
-      </SketchBox>
+      </SketchPage>
       <View style={styles.row}>
         {COLORS.map(([name, value]) => (
           <Pressable
@@ -85,7 +84,6 @@ export function DrawingPad({ strokes, onChange }: Props) {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: FRAME, paddingTop: 2 },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
   color: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   colorOn: { transform: [{ translateY: -4 }] },

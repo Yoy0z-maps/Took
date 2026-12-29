@@ -1,4 +1,4 @@
-import { Canvas, Circle, Path, Skia, type SkPath } from '@shopify/react-native-skia';
+import { Canvas, Circle, Group, Path, Skia, type SkPath } from '@shopify/react-native-skia';
 import { useMemo, useState, type PropsWithChildren } from 'react';
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { DOT, INK, PAPER } from '@/theme';
@@ -110,27 +110,44 @@ export function Paper() {
   );
 }
 
-/** 스케치북 위쪽의 스프링. */
-export function Spiral({ width }: { width: number }) {
-  const count = Math.floor((width - 24) / 26);
-  const left = (width - (count - 1) * 26) / 2;
+/** 스프링 한 칸의 간격과, 고리가 차지하는 높이. */
+const RING_GAP = 26;
+export const SPIRAL_HEIGHT = 30;
+
+export const ringXs = (width: number, gap = RING_GAP) => {
+  const count = Math.max(2, Math.floor((width - gap) / gap));
+  return Array.from({ length: count }, (_, i) => (width - (count - 1) * gap) / 2 + i * gap);
+};
+export const RING = 'M 0 22 C -9 18 -8 3 0 3 C 5 3 5 10 3 14';
+export const RING_COLOR = '#A79C8D';
+
+/** 스케치북 위쪽의 스프링. 작은 그림에는 scale을 줄여 쓴다. */
+export function Spiral({ width, scale = 1 }: { width: number; scale?: number }) {
   return (
-    <Canvas style={{ width, height: 30 }} pointerEvents="none">
-      {Array.from({ length: count }, (_, i) => {
-        const x = left + i * 26;
-        return [
-          <Circle key={`h${i}`} cx={x} cy={22} r={4} color={INK} opacity={0.75} />,
-          <Path
-            key={`r${i}`}
-            path={`M ${x} 22 C ${x - 9} 18 ${x - 8} 3 ${x} 3 C ${x + 5} 3 ${x + 5} 10 ${x + 3} 14`}
-            style="stroke"
-            strokeWidth={2.4}
-            strokeCap="round"
-            color="#A79C8D"
-          />,
-        ];
-      })}
+    <Canvas style={{ width, height: SPIRAL_HEIGHT * scale }} pointerEvents="none">
+      {ringXs(width / scale).map((x) => (
+        <Group key={x} transform={[{ scale }, { translateX: x }]}>
+          <Circle cx={0} cy={22} r={4} color={INK} opacity={0.75} />
+          <Path path={RING} style="stroke" strokeWidth={2.4} strokeCap="round" color={RING_COLOR} />
+        </Group>
+      ))}
     </Canvas>
+  );
+}
+
+/** 스프링이 달린 스케치북 한 장. 그림을 그리거나 보여 주는 곳은 모두 이것을 쓴다. */
+export function SketchPage({ children, scale = 1, style }: PropsWithChildren<{ scale?: number; style?: StyleProp<ViewStyle> }>) {
+  const [width, setWidth] = useState(0);
+  return (
+    <SketchBox radius={12 * scale} lineWidth={scale < 1 ? 1.4 : 1.8} style={{ padding: 6 * scale, paddingTop: 2 }}>
+      <View
+        style={{ height: SPIRAL_HEIGHT * scale }}
+        onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+      >
+        {width ? <Spiral width={width} scale={scale} /> : null}
+      </View>
+      <View style={style}>{children}</View>
+    </SketchBox>
   );
 }
 
