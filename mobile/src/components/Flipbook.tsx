@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { SketchBox, SPIRAL_HEIGHT, Spiral } from '@/components/sketch';
@@ -41,10 +41,19 @@ export function Flipbook({ size, pages }: Props) {
       else if (e.translationX > 30) scheduleOnRN(back);
     },
   });
+  // Pressable은 빠르게 튕긴 것도 누른 것으로 보고 앞으로 넘긴다.
+  const tap = useTapGesture({
+    maxDistance: 12,
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(next);
+    },
+  });
+  const turn = useCompetingGestures(swipe, tap);
 
   return (
     <View style={styles.book}>
-      <GestureDetector gesture={swipe}>
+      <GestureDetector gesture={turn}>
         <View style={{ width: size, height }}>
           <View style={[styles.under, { top: 7, left: 5, right: -3 }]}>
             <SketchBox radius={12} lineWidth={1.2} style={StyleSheet.absoluteFill} />
@@ -63,7 +72,6 @@ export function Flipbook({ size, pages }: Props) {
           <View pointerEvents="none" style={styles.rings}>
             <Spiral width={size - 12} />
           </View>
-          <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={next} />
         </View>
       </GestureDetector>
       <View style={styles.controls}>
