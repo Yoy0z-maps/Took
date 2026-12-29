@@ -12,7 +12,10 @@ export default function Login() {
   const { busy, error, run } = useAction();
   const [name, setName] = useState('');
   // 작은 화면에서도 약관 안내까지 넘기지 않고 보이게 로고를 올린다.
-  const short = useWindowDimensions().height < 740;
+  const { height } = useWindowDimensions();
+  const short = height < 740;
+  // 남는 높이만큼 로그인 버튼을 로고에서 멀리, 엄지가 닿는 아래쪽에 둔다.
+  const drop = Math.max(0, height - 720);
   const enter = (login: () => Promise<void>) =>
     run(() => {
       notice.seen = true;
@@ -30,7 +33,7 @@ export default function Login() {
         <Text style={styles.tagline}>{t.login.tagline}</Text>
       </View>
       <Problem error={error} />
-      <Text style={styles.start}>{t.login.start}</Text>
+      <Text style={[styles.start, { marginTop: drop }]}>{t.login.start}</Text>
       <SocialButtons
         disabled={busy}
         onPress={(provider) => enter(() => (provider === 'apple' ? loginWithApple() : loginWithBrowser(provider)))}
@@ -60,7 +63,7 @@ const styles = StyleSheet.create({
   short: { marginTop: -64, paddingBottom: 14 },
   logo: { fontFamily: LOGO, letterSpacing: -4.8, fontSize: 108, lineHeight: 140, color: INK },
   tagline: { fontFamily: HAND, letterSpacing: -1.0, fontSize: 22, color: INK, marginTop: 10, textAlign: 'center' },
-  legal: { alignItems: 'center', marginTop: 14, gap: 4 },
+  legal: { alignItems: 'center', marginTop: 14, gap: 4, paddingHorizontal: 28 },
   start: { fontFamily: HAND, letterSpacing: -0.8, fontSize: 18, color: SOFT, textAlign: 'center' },
   test: { marginTop: 32, gap: 10 },
 });

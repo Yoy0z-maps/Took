@@ -64,7 +64,7 @@ export function Agreements({ value, onChange }: { value: Agreed; onChange: (valu
  * 이 문장을 보고 계속한 사람만 서버에 ai를 켠다. 서버는 모두 켜진 판만 OpenAI로 보낸다.
  */
 export const AiNotice = ({ small = false }: { small?: boolean }) => (
-  <Text style={[styles.notice, small && styles.small]}>{t.join.aiNotice}</Text>
+  <Text lineBreakStrategyIOS="hangul-word" textBreakStrategy="balanced" style={[styles.notice, small && styles.small]}>{t.join.aiNotice}</Text>
 );
 /** 이 안내를 보고 동의했다는 기록. 보내는 것이 늘어 문장이 바뀌면 서버의 AI_NOTICE_VERSION과 함께 올린다. */
 export const AI_AGREED = { ai: true, ai_notice: 2 } as const;
