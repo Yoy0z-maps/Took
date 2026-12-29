@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatars';
 import { SketchPage } from '@/components/sketch';
 import { Button, Drawing, Note, Problem, Screen, TextButton, Title, useAction } from '@/components/ui';
@@ -8,7 +8,9 @@ import { t } from '@/i18n';
 import { api, type Me } from '@/lib/api';
 import { pickPhoto, saveAvatar } from '@/lib/avatar';
 import { useSession } from '@/lib/session';
+import { supabase } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
+import { forgetDevice } from '@/push';
 
 export default function ProfileScreen() {
   const { profile, setProfile } = useSession();
@@ -61,6 +63,22 @@ export default function ProfileScreen() {
         ))}
       </View>
       <LegalLinks />
+      <TextButton
+        label={t.common.logOut}
+        onPress={() =>
+          Alert.alert(t.home.askLogOut, undefined, [
+            { text: t.common.cancel, style: 'cancel' },
+            {
+              text: t.common.logOut,
+              style: 'destructive',
+              onPress: async () => {
+                await forgetDevice();
+                await supabase.auth.signOut({ scope: 'local' });
+              },
+            },
+          ])
+        }
+      />
       <TextButton label={t.titles.deleteAccount} onPress={() => router.push('/profile/delete')} />
     </Screen>
   );

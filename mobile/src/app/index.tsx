@@ -1,15 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar, Avatars } from '@/components/Avatars';
 import { Crayon } from '@/components/sketch';
-import { Body, Button, Card, Field, Loading, Note, Problem, Row, Screen, TextButton, Title, useAction } from '@/components/ui';
+import { Body, Button, Card, Field, Loading, Note, Problem, Row, Screen, Title, useAction } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, type Group } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { supabase } from '@/lib/supabase';
 import { useLoad } from '@/lib/useLoad';
-import { forgetDevice } from '@/push';
 import { CRAYON } from '@/theme';
 
 const open = (group: Group) =>
@@ -103,22 +101,6 @@ export default function Home() {
           </Card>
         </>
       )}
-      <TextButton
-        label={t.common.logOut}
-        onPress={() =>
-          Alert.alert(t.home.askLogOut, undefined, [
-            { text: t.common.cancel, style: 'cancel' },
-            {
-              text: t.common.logOut,
-              style: 'destructive',
-              onPress: async () => {
-                await forgetDevice();
-                await supabase.auth.signOut({ scope: 'local' });
-              },
-            },
-          ])
-        }
-      />
     </Screen>
   );
 }
