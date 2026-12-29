@@ -200,7 +200,7 @@ scenario("위젯 상태와 블러", async (w) => {
   assert(seen.nudge_available_at);
   const blurred = seen.drawing_url.replace("/api/v1", "");
   const original = blurred.replace("/blurred", "");
-  eq(decode(await w.call(d, "GET", blurred)).width, 24);
+  eq(decode(await w.call(d, "GET", blurred)).width, 6);
   await w.fails(404, d, "GET", original); // 원본은 받을 수 없다
   await w.fails(404, await w.user("남"), "GET", blurred);
 

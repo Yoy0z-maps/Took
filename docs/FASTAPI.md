@@ -35,7 +35,7 @@ FastAPI로 옮기면 서버를 직접 배포하고 운영해야 한다. 아래 �
 | `prompts.aliases`, `rounds.aliases` | jsonb | `text[]`이므로 `ARRAY(Text)`로 바꾼다 |
 | 1번 제시어 날짜 | 설정 `first_prompt_date` | `app_settings` 테이블에서 읽는다 |
 | 그림 저장 | 로컬 폴더(`services/storage.py`) | Supabase Storage의 `drawings` 버킷. 파일 이름은 `<image_key>.png`, `<image_key>.blurred.png` |
-| 흐린 그림 | 원본 크기로 다시 키운 PNG | 24px PNG로 저장하고 앱이 키운다 |
+| 흐린 그림 | 원본 크기로 다시 키운 PNG | 6px PNG로 저장하고 앱이 키운다 |
 | 업로드 형식 | PNG, JPEG, WEBP | PNG만 |
 | 요청 형식 오류 | FastAPI 기본 422 형식 | `{"error": {"code": "VALIDATION_ERROR", ...}}` |
 | 예약 작업 | 별도 스케줄러 프로세스 | 아래 내부 경로 두 개를 만들고 스케줄러는 지운다 |

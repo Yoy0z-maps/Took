@@ -3,12 +3,12 @@ import { DomainError, invalid } from "../errors.ts";
 
 export const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_SIDE = 1080;
-const PREVIEW_SIDE = 24;
+const PREVIEW_SIDE = 6;
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 export interface Drawing {
   original: Uint8Array;
-  /** 24px로 줄인 그림. 앱이 크게 늘려 그리면 흐리게 보이고, 원본은 되살릴 수 없다. */
+  /** 6px로 줄인 그림. 앱이 크게 늘려 그리면 색 뭉치만 보인다. 24px에서는 도넛이나 우산을 알아볼 수 있었다. */
   blurred: Uint8Array;
 }
 
