@@ -1,3 +1,4 @@
+import { sketchbookPng } from '@/drawing/strokes';
 import { hideWidget, updateWidget } from '@/widget/update';
 import { api } from './api';
 
@@ -15,7 +16,7 @@ export async function refreshWidget(): Promise<void> {
   if (!groupId) return;
   try {
     const response = await api.widget(groupId);
-    const png = response.drawing_url ? await api.image(response.drawing_url) : null;
+    const png = response.drawing_url ? sketchbookPng(await api.image(response.drawing_url)) : null;
     if (localStorage.getItem(KEY) === groupId) updateWidget(response, png);
   } catch (e) {
     console.warn('위젯을 갱신하지 못했습니다.', e);

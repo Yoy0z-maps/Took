@@ -32,9 +32,9 @@ const TookWidget = (props: WidgetContent) => {
       {props.image ? (
         <Image
           source={{ uri: props.image }}
-          contentScale="crop"
+          contentScale="fit"
           contentDescription="친구가 그린 그림"
-          modifiers={[size(112, 112), cornerRadius(14)]}
+          modifiers={[size(112, 112)]}
         />
       ) : null}
       {props.image ? <Spacer modifiers={[width(14)]} /> : null}

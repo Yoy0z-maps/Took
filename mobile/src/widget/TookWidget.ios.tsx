@@ -31,10 +31,8 @@ const TookWidget = (props: WidgetContent, environment: WidgetEnvironment) => {
       uiImage={props.image}
       modifiers={[
         resizable(),
-        aspectRatio({ contentMode: 'fill' }),
+        aspectRatio({ contentMode: 'fit' }),
         frame({ width: size, height: size }),
-        clipShape('roundedRectangle', 14),
-        line(14),
       ]}
     />
   );

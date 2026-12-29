@@ -1,4 +1,6 @@
 import { FilterMode, ImageFormat, MipmapMode, PaintStyle, Skia, StrokeCap, StrokeJoin, type SkPathBuilder } from '@shopify/react-native-skia';
+import { RING, RING_COLOR, ringXs } from '@/components/sketch';
+import { INK } from '@/theme';
 
 /** 그림은 화면 크기와 상관없이 1080×1080 좌표로 저장한다. */
 export const CANVAS_SIZE = 1080;
@@ -62,4 +64,51 @@ export function squarePng(encoded: Uint8Array, size: number): Uint8Array {
   const small = surface.makeImageSnapshot().makeNonTextureImage();
   if (!small) throw new Error('사진을 저장할 수 없어요.');
   return small.encodeToBytes(ImageFormat.PNG);
+}
+
+/** 위젯에 넣을 그림. 위젯에서는 스프링을 그리기 어려워 그림 파일에 미리 그려 둔다. */
+export function sketchbookPng(encoded: Uint8Array, size = 480): Uint8Array {
+  const image = Skia.Image.MakeImageFromEncoded(Skia.Data.fromBytes(encoded));
+  const surface = Skia.Surface.MakeOffscreen(size, size);
+  if (!image || !surface) throw new Error('그림을 읽을 수 없어요.');
+  const canvas = surface.getCanvas();
+  const top = size * 0.05;
+  const line = size * 0.016;
+  const page = Skia.RRectXY(Skia.XYWHRect(line, top, size - line * 2, size - top - line), size * 0.07, size * 0.07);
+  const fill = Skia.Paint();
+  fill.setAntiAlias(true);
+  fill.setColor(Skia.Color('white'));
+  canvas.drawRRect(page, fill);
+
+  const side = size * 0.8;
+  const target = Skia.XYWHRect((size - side) / 2, size - side - line * 2, side, side);
+  const from = Skia.XYWHRect(0, 0, image.width(), image.height());
+  canvas.drawImageRectOptions(image, from, target, FilterMode.Linear, MipmapMode.Linear);
+
+  const pen = Skia.Paint();
+  pen.setAntiAlias(true);
+  pen.setStyle(PaintStyle.Stroke);
+  pen.setStrokeCap(StrokeCap.Round);
+  pen.setStrokeWidth(line);
+  pen.setColor(Skia.Color(INK));
+  canvas.drawRRect(page, pen);
+
+  // 위젯에서는 작게 보이므로 고리를 크고 적게 그린다.
+  const scale = size / 200;
+  const ring = Skia.Path.MakeFromSVGString(RING);
+  fill.setColor(Skia.Color(INK));
+  pen.setColor(Skia.Color(RING_COLOR));
+  pen.setStrokeWidth(3);
+  for (const x of ringXs(200)) {
+    canvas.save();
+    canvas.scale(scale, scale);
+    canvas.translate(x, 0);
+    canvas.drawCircle(0, 22, 4, fill);
+    if (ring) canvas.drawPath(ring, pen);
+    canvas.restore();
+  }
+  surface.flush();
+  const done = surface.makeImageSnapshot().makeNonTextureImage();
+  if (!done) throw new Error('그림을 저장할 수 없어요.');
+  return done.encodeToBytes(ImageFormat.PNG);
 }
