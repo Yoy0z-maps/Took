@@ -16,8 +16,8 @@ export interface GameAi {
   write(mode: Mode, used: string[], count: number): Promise<GamePrompt[]>;
   /** 제시어마다 쓰면 안 되는 이유. 괜찮으면 null. */
   review(mode: Mode, prompts: GamePrompt[]): Promise<(string | null)[]>;
-  /** 정답을 모르는 채로 카테고리와 힌트만 보고 떠올린 낱말들. */
-  guess(hints: { category: string; hint: string }[]): Promise<string[][]>;
+  /** 정답을 모르는 채로 카테고리와 힌트만 보고 확신한 낱말. 확신하지 못하면 null. */
+  guess(hints: { category: string; hint: string }[]): Promise<(string | null)[]>;
   /** 그림 대결에서 하나를 고른다. 이름, 투표 결과는 받지 않는다. */
   pick(keyword: string, images: { candidate: string; png: Uint8Array }[]): Promise<Pick>;
   /** 함께 그린 그림 한 장에 점수와 웃긴 코멘트를 남긴다. */
@@ -36,15 +36,15 @@ const RULES: Record<Mode, string> = {
 좋은 제시어: 쉽게 그릴 수 있는 대상에 예상 밖의 행동이나 상황을 더해, 사람마다 다르게 표현하게 되는 것.
 예: 출근하는 고양이, 우주에서 라면을 먹는 토끼, 비 오는 날의 로봇. 24자 이내. liar_hint와 hint_difficulty는 null.`,
   CHALLENGE: `게임: 한 사람이 4초씩 돌아가며 그림 하나를 이어 그린다.
-좋은 제시어: 몸, 소품, 배경처럼 나눠 그릴 부분이 네댓 개 있으면서 전체 모양은 단순한 장면.
-예: 달에서 파티하는 강아지, 소풍 간 문어. 24자 이내. liar_hint와 hint_difficulty는 null.`,
+좋은 제시어: 주인공, 소품, 배경처럼 나눠 그릴 부분이 네댓 개 있으면서 전체 모양은 단순하고, 웃음이 나는 엉뚱한 장면. 흔히 보는 평범한 장면은 쓰지 않는다.
+예: 달에서 파티하는 강아지, 소풍 간 문어, 목욕하는 눈사람. 24자 이내. liar_hint와 hint_difficulty는 null.`,
   LIAR:
     `게임: 라이어 한 명만 제시어를 모른 채 카테고리와 애매한 힌트를 받는다. 모두 그림을 그리고, 그림을 보며 라이어를 찾는다.
 keyword: 그림으로 바로 알아볼 수 있는 구체적인 낱말 하나. 12자 이내.
 category: 가전제품, 음식, 동물, 운동, 교통수단, 장소처럼 후보가 많은 분류. keyword를 포함하면 안 된다.
-liar_hint: 8~60자의 존댓말 아닌 한 문장(~한다, ~이다). 같은 카테고리에서 적어도 네 가지 낱말에 들어맞아야 한다. 라이어가 그럴듯한 그림을 그릴 단서는 주되 정답을 확신할 수는 없어야 한다.
+liar_hint: 8~60자의 존댓말 아닌 한 문장(~한다, ~이다). 같은 카테고리에서 적어도 네 가지 낱말에 똑같이 잘 들어맞아야 한다. 쓰기 전에 그 네 가지를 떠올려 보고, keyword가 가장 먼저 떠오르는 답이면 더 넓은 특징으로 바꾼다. 라이어가 그럴듯한 그림을 그릴 단서는 주되 정답을 확신할 수는 없어야 한다.
   좋은 예: 냉장고 → "주로 집에서 쓰고, 물건을 넣거나 꺼내는 데 활용된다."
-  너무 구체적: "음식을 차갑게 보관한다." / 너무 막연함: "물건이다."
+  너무 구체적: "음식을 차갑게 보관한다."(냉장고), "뾰족해서 만질 때 조심한다."(선인장) / 너무 막연함: "물건이다."
   keyword나 synonyms의 낱말을 쓰지 않는다.
 hint_difficulty: 힌트로 정답을 짐작하기 쉬우면 EASY, 중간이면 MEDIUM, 어려우면 HARD. MEDIUM을 목표로 한다.`,
 };
@@ -149,18 +149,25 @@ export function openAiGames(apiKey: string, model: string): GameAi {
     async guess(hints) {
       const schema = list(
         "answers",
-        record({ number: { type: "integer" }, words: { type: "array", items: text } }),
+        record({
+          number: { type: "integer" },
+          others: { type: "array", items: text },
+          word: text,
+          sure: { type: "boolean" },
+        }),
       );
       const { answers } = await ask(
         "game_hint_guess",
-        "카테고리와 힌트만 보고 정답일 것 같은 낱말을 가능성이 높은 순서로 다섯 개씩 적는다. 모든 번호를 순서대로 답한다.",
+        "카테고리와 힌트만 보고 정답을 맞힌다. others에 힌트가 들어맞는 낱말을 네 개까지 적고, word에 가장 그럴듯한 답 하나를 적는다. sure는 others의 낱말은 억지스럽고 word 말고는 답이 없다고 자신할 때만 true다. 모든 번호를 순서대로 답한다.",
         hints.map((h, i) => `${i + 1}. [${h.category}] ${h.hint}`).join("\n"),
         schema,
       );
-      const byNumber = new Map<number, string[]>(
-        answers.map((a: { number: number; words: string[] }) => [a.number, a.words]),
+      const byNumber = new Map<number, string | null>(
+        answers.map((
+          a: { number: number; word: string; sure: boolean },
+        ) => [a.number, a.sure ? a.word : null]),
       );
-      return hints.map((_, i) => byNumber.get(i + 1) ?? []);
+      return hints.map((_, i) => byNumber.get(i + 1) ?? null);
     },
     async pick(keyword, images) {
       const verdict = await ask(

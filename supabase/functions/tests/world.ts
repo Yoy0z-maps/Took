@@ -80,7 +80,7 @@ export class World {
     model: "test",
     write: () => Promise.resolve([]),
     review: (_, prompts) => Promise.resolve(prompts.map(() => null)),
-    guess: (hints) => Promise.resolve(hints.map(() => [])),
+    guess: (hints) => Promise.resolve(hints.map(() => null)),
     pick: (_, images) => Promise.resolve({ candidate: images[0].candidate, comment: "멋져!" }),
     rate: () => Promise.resolve({ score: 77, comment: "귀여워!" }),
   };

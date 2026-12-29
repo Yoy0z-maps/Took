@@ -9,7 +9,8 @@ import type { GameAi } from "../gameAi.ts";
 export const PROMPT_VERSION = 1;
 /** 가장 많이 쓴 그룹 기준으로 이만큼(일) 남지 않으면 새로 만든다. */
 const MIN_STOCK = 14;
-export const BATCH = 20;
+/** 한 번에 만드는 수. 라이어 게임은 힌트가 너무 쉬워 떨어지는 것이 많다. */
+const BATCH: Record<Mode, number> = { BATTLE: 20, CHALLENGE: 20, LIAR: 24 };
 
 export interface GamePrompt {
   category: string;
@@ -47,7 +48,7 @@ export function findProblem(mode: Mode, p: GamePrompt): string | null {
 export async function writePrompts(ai: GameAi, mode: Mode, used: string[]): Promise<Checked[]> {
   const seen = new Set(used.map(normalize));
   const checked: Checked[] = [];
-  for (const raw of await ai.write(mode, used, BATCH)) {
+  for (const raw of await ai.write(mode, used, BATCH[mode])) {
     const p = {
       ...raw,
       keyword: collapse(String(raw.keyword ?? "")),
@@ -68,14 +69,14 @@ export async function writePrompts(ai: GameAi, mode: Mode, used: string[]): Prom
 
   const reviews = await ai.review(mode, checked);
   if (reviews.length !== checked.length) throw new Error("검수 결과의 개수가 다릅니다.");
-  // 정답을 모르는 상태로 힌트만 보고 맞힌 낱말. 첫 번째로 떠올리면 너무 쉬운 힌트다.
+  // 정답을 모르는 채 힌트만 보고 확신할 수 있으면 너무 쉬운 힌트다.
   const guesses = mode === "LIAR"
     ? await ai.guess(checked.map((p) => ({ category: p.category, hint: p.liar_hint! })))
     : null;
   if (guesses && guesses.length !== checked.length) throw new Error("힌트 검사 개수가 다릅니다.");
   return checked.map((p, i) => {
     const answers = [p.keyword, ...p.synonyms].map(normalize);
-    const tooEasy = guesses && answers.includes(normalize(guesses[i][0] ?? ""));
+    const tooEasy = guesses?.[i] && answers.includes(normalize(guesses[i]));
     return { ...p, problem: reviews[i] ?? (tooEasy ? "힌트만 보고 바로 맞힘" : null) };
   });
 }

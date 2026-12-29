@@ -473,7 +473,7 @@ scenario("제시어: 만들고 걸러서 디스코드로 한 번 알리고, 승�
     );
   w.ai.review = (_, ps) =>
     Promise.resolve(ps.map((p) => p.keyword === "나쁜 말" ? "불쾌함" : null));
-  w.ai.guess = (hints) => Promise.resolve(hints.map((_, i) => i ? ["시계"] : ["서랍", "냉장고"]));
+  w.ai.guess = (hints) => Promise.resolve(hints.map((_, i) => i ? "시계" : null));
   eq((await (await w.internal("/stock-game-prompts")).json()).queued, 3);
   eq((await (await w.internal("/stock-game-prompts")).json()).queued, 0); // 하루 한 번
   await w.runGames();
