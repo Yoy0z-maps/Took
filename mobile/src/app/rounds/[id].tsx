@@ -42,7 +42,7 @@ export default function ResultScreen() {
           <Title>{result.prompt}</Title>
           <Note>{t.round.last}</Note>
           <Title>{result.steps.at(-1)?.text}</Title>
-          <Body>{result.guess_close ? t.round.close : result.guessed_correctly ? t.round.kept : t.round.changed}</Body>
+          <Body center>{result.guess_close ? t.round.close : result.guessed_correctly ? t.round.kept : t.round.changed}</Body>
         </View>
       ),
     },
