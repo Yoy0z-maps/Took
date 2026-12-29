@@ -1,0 +1,22 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "took",
+  // 같은 컴퓨터의 다른 Supabase 프로젝트와 겹치지 않도록 563xx 포트를 쓴다.
+  "api": { "enabled": true, "port": 56321, "schemas": ["public"], "max_rows": 1000 },
+  "db": {
+    "port": 56322,
+    "shadow_port": 56320,
+    "major_version": 17,
+    "seed": { "enabled": false }
+  },
+  "studio": { "enabled": true, "port": 56323 },
+  "realtime": { "enabled": false },
+  "analytics": { "enabled": false },
+  "local_smtp": { "enabled": false },
+  "storage": { "enabled": true, "file_size_limit": "5MiB" },
+  "auth": { "enabled": true, "site_url": "http://127.0.0.1:3000" },
+  "functions": {
+    // 로그인 토큰은 함수 안에서 직접 검증한다(auth.ts). 예약 작업은 토큰 없이 별도 비밀값을 쓴다.
+    "api": { "verify_jwt": false }
+  }
+}
