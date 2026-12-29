@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>툭! 제시어 검수</title>
+    <link rel="stylesheet" href="../style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>제시어 검수</h1>
+      <p class="soft" id="status" role="status">불러오는 중…</p>
+      <div id="list"></div>
+    </main>
+    <div class="bar" id="bar" hidden><button class="send" id="send" disabled>검수 결과 저장</button></div>
+    <script type="module">
+      // 디스코드 링크의 # 뒤에 7일짜리 열쇠가 있다. 열기만 해서는 아무것도 승인되지 않는다.
+      const local = location.hostname === '127.0.0.1';
+      const API = `${local ? 'http://127.0.0.1:57321' : 'https://isyznmmfeqgmfntqwodw.supabase.co'}/functions/v1/api/review`;
+      const token = location.hash.slice(1);
+      const $ = (id) => document.getElementById(id);
+      const chosen = new Map();
+
+      async function call(method, body) {
+        const r = await fetch(API, {
+          method,
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: body && JSON.stringify(body),
+        });
+        const data = await r.json().catch(() => null);
+        if (!r.ok) throw new Error(data?.error?.message ?? '서버에 연결하지 못했어요.');
+        return data;
+      }
+
+      const make = (tag, text, parent, className = '') => {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        node.className = className;
+        parent.append(node);
+        return node;
+      };
+
+      function update() {
+        const yes = [...chosen.values()].filter(Boolean).length;
+        $('send').disabled = !chosen.size;
+        $('send').textContent = chosen.size ? `사용 ${yes}개, 버리기 ${chosen.size - yes}개 저장` : '하나씩 고르거나 모두 사용을 눌러요';
+      }
+
+      async function load() {
+        const { prompts, names } = await call('GET');
+        chosen.clear();
+        $('list').replaceChildren();
+        $('bar').hidden = !prompts.length;
+        $('status').textContent = prompts.length ? `${prompts.length}개가 기다리고 있어요. 저장해야 반영되고, 저장한 뒤에는 이 페이지에서 바꿀 수 없어요.` : '검수할 제시어가 없어요.';
+        for (const mode of Object.keys(names)) {
+          const mine = prompts.filter((p) => p.mode === mode);
+          if (!mine.length) continue;
+          make('h2', `${names[mode]} ${mine.length}개`, $('list'));
+          const setters = [];
+          make('button', '모두 사용', $('list')).onclick = () => setters.forEach((set) => set(true));
+          for (const p of mine) {
+            const row = make('div', '', $('list'), 'prompt');
+            const words = make('div', '', row);
+            make('b', p.keyword, words);
+            make('p', p.category + (p.liar_hint ? ` · 라이어 힌트: ${p.liar_hint}` : ''), words);
+            const choices = make('div', '', row, 'choices');
+            const yes = make('button', '사용', choices);
+            const no = make('button', '버리기', choices, 'no');
+            const set = (ok) => {
+              if (ok === null) chosen.delete(p.id);
+              else chosen.set(p.id, ok);
+              yes.setAttribute('aria-pressed', ok === true);
+              no.setAttribute('aria-pressed', ok === false);
+              update();
+            };
+            yes.onclick = () => set(chosen.get(p.id) === true ? null : true);
+            no.onclick = () => set(chosen.get(p.id) === false ? null : false);
+            set(null);
+            setters.push(set);
+          }
+        }
+        update();
+      }
+
+      const show = (e) => ($('status').textContent = e.message);
+      $('send').onclick = async () => {
+        $('send').disabled = true;
+        try {
+          await call('POST', { decisions: Object.fromEntries(chosen) });
+          await load();
+          $('status').textContent = `저장했어요. ${$('status').textContent}`;
+          scrollTo(0, 0);
+        } catch (e) {
+          show(e);
+          scrollTo(0, 0);
+          update();
+        }
+      };
+      if (token) load().catch(show);
+      else $('status').textContent = '디스코드 알림에 있는 링크로 열어 주세요.';
+    </script>
+  </body>
+</html>
