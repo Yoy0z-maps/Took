@@ -27,6 +27,7 @@ export function DrawingCanvas({ size, color, width, strokes, onStroke }: Props) 
   const scale = size / CANVAS_SIZE;
   const live = useSharedValue<LiveStroke[]>([]);
   const nextId = useSharedValue(1);
+  const drawing = useSharedValue(false);
   const committedId = useRef(0);
   const livePath = usePathValue((builder) => {
     'worklet';
@@ -63,27 +64,27 @@ export function DrawingCanvas({ size, color, width, strokes, onStroke }: Props) 
     );
   };
 
+  // iOS는 손가락이 조금 움직인 뒤에야 끌기로 인정해 처음 몇 점을 onUpdate로 주지 않는다.
+  // 그래서 점은 터치에서 바로 받고, 끌기 제스처는 화면이 함께 스크롤되지 않게 막는 데만 쓴다.
   const gesture = usePanGesture({
     minDistance: 0,
     maxPointers: 1,
-    onBegin: (e) => {
+    onTouchesDown: (e) => {
       'worklet';
-      live.value = [...live.value, { id: nextId.value, points: [e.x / scale, e.y / scale] }];
+      if (e.numberOfTouches > 1) return;
+      const [touch] = e.changedTouches;
+      live.value = [...live.value, { id: nextId.value, points: [touch.x / scale, touch.y / scale] }];
       nextId.value += 1;
+      drawing.value = true;
     },
-    // 첫 움직임은 onUpdate가 아니라 onActivate로 온다.
-    onActivate: (e) => {
+    onTouchesMove: (e) => {
       'worklet';
-      extend(e.x, e.y);
+      if (drawing.value) extend(e.changedTouches[0].x, e.changedTouches[0].y);
     },
-    onUpdate: (e) => {
+    onFinalize: () => {
       'worklet';
-      extend(e.x, e.y);
-    },
-    onFinalize: (e) => {
-      'worklet';
-      if (!live.value.length) return;
-      extend(e.x, e.y);
+      if (!drawing.value) return;
+      drawing.value = false;
       const stroke = live.value[live.value.length - 1];
       scheduleOnRN(commit, stroke.id, stroke.points);
     },
