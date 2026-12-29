@@ -1,0 +1,102 @@
+import { HStack, Image, Link, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import {
+  aspectRatio,
+  background,
+  clipShape,
+  containerBackground,
+  font,
+  foregroundStyle,
+  frame,
+  lineLimit,
+  padding,
+  resizable,
+  widgetURL,
+} from '@expo/ui/swift-ui/modifiers';
+import { createWidget, type WidgetEnvironment } from 'expo-widgets';
+import type { WidgetContent } from './content';
+
+// 위젯 함수는 따로 떼어 실행되므로 상수도 모두 함수 안에 둔다.
+const TookWidget = (props: WidgetContent, environment: WidgetEnvironment) => {
+  'widget';
+  const INK = '#2B2118';
+  const small = environment.widgetFamily === 'systemSmall';
+  const surface = [containerBackground('#FFF4DC', 'widget'), widgetURL(props.url)];
+  const picture = (size: number) => (
+    <Image
+      uiImage={props.image}
+      modifiers={[
+        resizable(),
+        aspectRatio({ contentMode: 'fill' }),
+        frame({ width: size, height: size }),
+        clipShape('roundedRectangle', 14),
+      ]}
+    />
+  );
+
+  if (small) {
+    return (
+      <VStack alignment="leading" spacing={6} modifiers={surface}>
+        {props.image ? (
+          picture(88)
+        ) : (
+          <Text modifiers={[font({ size: 12 }), foregroundStyle(INK)]}>{props.group}</Text>
+        )}
+        <Text
+          modifiers={[
+            font({ size: props.image ? 14 : 24, weight: 'bold' }),
+            foregroundStyle(INK),
+            lineLimit(props.image ? 1 : 3),
+          ]}
+        >
+          {props.headline}
+        </Text>
+      </VStack>
+    );
+  }
+  return (
+    <HStack spacing={14} modifiers={surface}>
+      {props.image ? picture(122) : null}
+      <VStack alignment="leading" spacing={6}>
+        <Text modifiers={[font({ size: 12 }), foregroundStyle(INK)]}>{props.group}</Text>
+        <Text
+          modifiers={[
+            font({ size: props.image ? 17 : 26, weight: 'bold' }),
+            foregroundStyle(INK),
+            lineLimit(2),
+          ]}
+        >
+          {props.headline}
+        </Text>
+        {props.detail ? (
+          <Text modifiers={[font({ size: 13 }), foregroundStyle(INK)]}>{props.detail}</Text>
+        ) : null}
+        {props.button ? (
+          <Link destination={props.buttonUrl}>
+            <Text
+              modifiers={[
+                font({ size: 14, weight: 'bold' }),
+                foregroundStyle('#FFFFFF'),
+                padding({ horizontal: 14, vertical: 8 }),
+                background('#E4572E'),
+                clipShape('capsule'),
+              ]}
+            >
+              {props.button}
+            </Text>
+          </Link>
+        ) : null}
+      </VStack>
+      <Spacer />
+    </HStack>
+  );
+};
+
+export default createWidget<WidgetContent>('TookWidget', TookWidget, {
+  group: '툭!',
+  headline: '앱을 열어 시작해요',
+  detail: '',
+  image: '',
+  button: '',
+  url: 'took://',
+  buttonUrl: 'took://',
+});
