@@ -6,6 +6,12 @@ import { t } from '@/i18n';
 
 const REDIRECT = 'took://auth/callback';
 
+/**
+ * 카카오에는 이메일을 요청하지 않는다. Supabase는 account_email을 늘 넣고 scopes 옵션은 거기에 더하기만 해서,
+ * 요청 목록을 통째로 바꾸는 scope를 직접 보낸다. Supabase에서 이메일 없는 카카오 가입을 허용해야 한다.
+ */
+const KAKAO = { scope: 'profile_nickname profile_image' };
+
 /** 이번에 로그인 화면의 안내를 보고 들어왔는지. 앱을 껐다 켜면 잊고, 그때는 약관 화면에서 다시 알린다. */
 export const notice = { seen: false };
 
@@ -13,7 +19,7 @@ export const notice = { seen: false };
 export async function loginWithBrowser(provider: 'google' | 'kakao'): Promise<void> {
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,
-    options: { redirectTo: REDIRECT, skipBrowserRedirect: true },
+    options: { redirectTo: REDIRECT, skipBrowserRedirect: true, queryParams: provider === 'kakao' ? KAKAO : undefined },
   });
   if (error) throw error;
   const result = await WebBrowser.openAuthSessionAsync(data.url, REDIRECT);
