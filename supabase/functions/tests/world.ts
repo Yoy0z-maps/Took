@@ -1,0 +1,179 @@
+// 시계를 직접 돌리며 HTTP API만으로 게임을 진행하는 테스트 도우미.
+import { assertEquals } from "@std/assert";
+import { encode } from "fast-png";
+import { createApp } from "../api/app.ts";
+import { connect, type Sql } from "../api/db.ts";
+import type { Candidate } from "../api/services/prompts.ts";
+
+const ADMIN = Deno.env.get("TEST_DB_ADMIN") ??
+  "postgresql://postgres:postgres@127.0.0.1:56322/postgres";
+export const PROMPTS = ["선인장", "졸린 사자", "문어"];
+export const CRON = "test-cron-secret";
+
+/** 개발 데이터를 건드리지 않도록 별도 데이터베이스에 실제 스키마 마이그레이션을 적용한다. */
+export async function prepareDatabase(): Promise<Sql> {
+  const admin = connect(ADMIN, 1);
+  await admin`drop database if exists took_test with (force)`;
+  await admin`create database took_test`;
+  await admin.end();
+  const sql = connect(
+    `${ADMIN.replace(/\/postgres$/, "/took_test")}?client_min_messages=warning`,
+    8,
+  );
+  await sql.unsafe(`
+    create schema auth; create table auth.users (id uuid primary key);
+    create schema storage; create table storage.buckets
+      (id text, name text, public bool, file_size_limit bigint, allowed_mime_types text[]);`);
+  const schema = new URL("../../migrations/20261229000000_schema.sql", import.meta.url);
+  await sql.unsafe(await Deno.readTextFile(schema));
+  return sql;
+}
+
+export function drawing(blank = false, size = 200, extraNoise = false): Uint8Array {
+  const data = new Uint8Array(size * size * 4).fill(255);
+  if (!blank) {
+    for (let y = 40; y < size - 40; y++) {
+      for (let x = 40; x < size - 40; x++) {
+        const value = extraNoise ? (x * 31 + y * 17) % 256 : 0;
+        data.fill(value, (y * size + x) * 4, (y * size + x) * 4 + 3);
+      }
+    }
+  }
+  return encode({ width: size, height: size, data, channels: 4, depth: 8 });
+}
+
+// deno-lint-ignore no-explicit-any
+type Json = any;
+interface Options {
+  expect?: number;
+  json?: unknown;
+  form?: FormData;
+  headers?: Record<string, string>;
+}
+
+export class World {
+  now = new Date("2026-12-28T12:00:00+09:00");
+  names = new Map<string, string>();
+  files = new Map<string, Uint8Array>();
+  candidates: Candidate[] = [];
+  app;
+
+  constructor(readonly sql: Sql) {
+    this.app = createApp({
+      sql,
+      store: {
+        put: (key, png) => Promise.resolve(void this.files.set(key, png)),
+        get: (key) => Promise.resolve(this.files.get(key)!),
+      },
+      verifyToken: (token) =>
+        token.length === 36 ? Promise.resolve(token) : Promise.reject(new Error("bad token")),
+      askLlm: () => Promise.resolve(this.candidates),
+      cronSecret: CRON,
+      now: () => this.now,
+      random: Math.random,
+    });
+  }
+
+  static async create(sql: Sql): Promise<World> {
+    await sql`truncate profiles, groups, group_members, prompts, rounds, turns, submissions,
+      nudges, notification_outbox restart identity cascade`;
+    await sql`truncate auth.users cascade`;
+    for (const [i, text] of PROMPTS.entries()) {
+      await sql`insert into prompts (seq, text, difficulty, status)
+        values (${i + 1}, ${text}, 'EASY', 'PUBLISHED')`;
+    }
+    return new World(sql);
+  }
+
+  request(user: string, method: string, path: string, o: Options = {}): Promise<Response> {
+    const headers = new Headers({ Authorization: `Bearer ${user}`, ...o.headers });
+    if (o.json) headers.set("Content-Type", "application/json");
+    const body = o.form ?? (o.json ? JSON.stringify(o.json) : undefined);
+    return Promise.resolve(
+      this.app.request(`http://test/api/v1${path}`, { method, headers, body }),
+    );
+  }
+
+  async call(user: string, method: string, path: string, o: Options = {}): Promise<Json> {
+    const r = await this.request(user, method, path, o);
+    const isJson = r.headers.get("content-type")?.includes("json");
+    const value = isJson ? await r.json() : new Uint8Array(await r.arrayBuffer());
+    assertEquals(r.status, o.expect ?? 200, `${method} ${path} ${JSON.stringify(value)}`);
+    return value;
+  }
+
+  /** 실패해야 하는 요청의 오류 코드. */
+  async fails(expect: number, user: string, method: string, path: string, o: Options = {}) {
+    return (await this.call(user, method, path, { ...o, expect })).error.code as string;
+  }
+
+  async user(name: string): Promise<string> {
+    const user = crypto.randomUUID();
+    await this.sql`insert into auth.users values (${user})`;
+    this.names.set(user, name);
+    await this.call(user, "PUT", "/me", { json: { nickname: name } });
+    return user;
+  }
+
+  async group(size: number): Promise<{ group: string; users: string[]; code: string }> {
+    const users: string[] = [];
+    for (let i = 0; i < size; i++) users.push(await this.user(`친구${i}`));
+    const { id, join_code } = await this.call(users[0], "POST", "/groups", {
+      expect: 201,
+      json: { name: "우리" },
+    });
+    for (const u of users.slice(1)) {
+      await this.call(u, "POST", "/groups/join", { json: { code: join_code } });
+    }
+    return { group: id, users, code: join_code };
+  }
+
+  async internal(path: string, secret = CRON): Promise<Response> {
+    return await this.app.request(`http://test/api/internal${path}`, {
+      method: "POST",
+      headers: { "x-cron-secret": secret },
+    });
+  }
+
+  /** 시간을 보내고 예약 작업을 한 번 돌린다. 새로 열린 라운드 수를 돌려준다. */
+  async tick(hours = 0): Promise<number> {
+    this.now = new Date(this.now.getTime() + hours * 3_600_000);
+    return (await (await this.internal("/open-rounds")).json()).opened;
+  }
+
+  current = (group: string, user: string) =>
+    this.call(user, "GET", `/groups/${group}/rounds/current`);
+
+  async order(group: string, user: string): Promise<string[]> {
+    return (await this.current(group, user)).steps.map((s: Json) => s.user_id);
+  }
+
+  async play(
+    group: string,
+    user: string,
+    o: { answer?: string; expect?: number; key?: string } = {},
+  ): Promise<Json> {
+    const { turn_id, role } = (await this.current(group, user)).my_turn;
+    const headers = { "Idempotency-Key": o.key ?? crypto.randomUUID() };
+    if (role === "DRAW") return this.draw(user, turn_id, drawing(), { ...o, headers });
+    return this.call(user, "POST", `/turns/${turn_id}/text`, {
+      expect: o.expect,
+      headers,
+      json: { text: o.answer ?? "모르겠다" },
+    });
+  }
+
+  draw(user: string, turn: string, png: Uint8Array, o: Options = {}): Promise<Json> {
+    const form = new FormData();
+    form.set("file", new File([png as BlobPart], "d.png", { type: "image/png" }));
+    return this.call(user, "POST", `/turns/${turn}/drawing`, {
+      expect: o.expect,
+      form,
+      headers: o.headers ?? { "Idempotency-Key": "12345678" },
+    });
+  }
+
+  pushes(kind: string): Promise<Json[]> {
+    return this.sql`select * from notification_outbox where kind = ${kind} order by id`;
+  }
+}
