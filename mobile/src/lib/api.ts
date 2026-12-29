@@ -139,6 +139,7 @@ export const api = {
   me: () => json<Me>('GET', '/me'),
   saveNickname: (nickname: string) => json<Me>('PUT', '/me', { nickname }),
   saveConsent: (consent: { terms_version?: number; ai?: boolean }) => json<Me>('PUT', '/me/consent', consent),
+  deleteAccount: (apple_code?: string) => json<{ apple_revoked: boolean }>('POST', '/me/delete', { apple_code }),
   saveDevice: async (token: string) => {
     await send('PUT', '/api/v1/me/device', { token });
   },

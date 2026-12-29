@@ -21,7 +21,7 @@ export function templatesOf(game: GameView): Template[] {
   const list: Template[] = mine ? [{ key: 'mine', label: '내 그림', kind: 'MINE', entry: mine }] : [];
   if (game.status !== 'COMPLETED') return list;
   if (game.mode === 'BATTLE') {
-    const winners = result.entries.filter((e) => e.winner && !e.mine);
+    const winners = result.entries.filter((e) => e.winner && !e.mine && e.drawing_url);
     winners.forEach((entry, i) =>
       list.push({ key: entry.id, label: winners.length > 1 ? `우승작 ${i + 1}` : '오늘의 우승작', kind: 'WINNER', entry }),
     );

@@ -42,6 +42,22 @@ export async function loginWithApple(): Promise<void> {
   if (error) throw error;
 }
 
+/** 지금 계정이 Apple로 만든 것인가. */
+export async function usesApple(): Promise<boolean> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.app_metadata.provider === 'apple';
+}
+
+/** Apple 연결까지 끊으려면 새 인증 코드가 필요하다. 받을 수 없으면 null이고, 그래도 계정은 지울 수 있다. */
+export async function appleCodeForDeletion(): Promise<string | 'CANCELLED' | null> {
+  if (!(await Apple.isAvailableAsync())) return null;
+  try {
+    return (await Apple.signInAsync()).authorizationCode;
+  } catch (e) {
+    return (e as { code?: string }).code === 'ERR_REQUEST_CANCELED' ? 'CANCELLED' : null;
+  }
+}
+
 /** 내 컴퓨터의 Supabase로 개발할 때만 이름으로 바로 로그인한다. */
 export const canUseTestLogin = __DEV__ && /^http:\/\/(127\.0\.0\.1|localhost|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(SUPABASE_URL);
 

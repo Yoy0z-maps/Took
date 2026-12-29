@@ -230,7 +230,7 @@ function BattleEntry({ entry }: { entry: GameEntry }) {
   return (
     <SketchPage style={styles.page}>
       <Body>{entry.mine ? `${entry.nickname} (나)` : entry.nickname}</Body>
-      {entry.drawing_url ? <Drawing path={entry.drawing_url} label={`${entry.nickname}님의 그림`} /> : null}
+      {entry.drawing_url ? <Drawing path={entry.drawing_url} label={`${entry.nickname}님의 그림`} /> : <Note>지운 그림이에요.</Note>}
       <Note>{[badges, `친구 ${entry.human}표${entry.ai ? ` + 툭AI ${entry.ai}표` : ''}`].filter(Boolean).join(' · ')}</Note>
     </SketchPage>
   );
@@ -284,7 +284,7 @@ function LiarResult({ game, result, busy, onSend }: ResultProps) {
       {result.entries.map((entry) => (
         <SketchPage key={entry.id} style={styles.page}>
           <Body>{`${entry.nickname}${entry.mine ? ' (나)' : ''}${entry.role === 'LIAR' ? ' · 라이어' : ''}`}</Body>
-          {entry.drawing_url ? <Drawing path={entry.drawing_url} label={`${entry.nickname}님의 그림`} /> : null}
+          {entry.drawing_url ? <Drawing path={entry.drawing_url} label={`${entry.nickname}님의 그림`} /> : <Note>지운 그림이에요.</Note>}
           <Note>{`${entry.human}명이 의심했어요`}</Note>
         </SketchPage>
       ))}

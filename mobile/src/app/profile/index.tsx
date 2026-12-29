@@ -60,6 +60,7 @@ export default function ProfileScreen() {
           </Pressable>
         ))}
       </View>
+      <TextButton label="계정 삭제" onPress={() => router.push('/profile/delete')} />
     </Screen>
   );
 }
