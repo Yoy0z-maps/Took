@@ -251,7 +251,7 @@ export async function gameDrawingKey(db: Db, userId: string, sessionId: string, 
 }
 
 const FEEDBACK: Record<string, string[]> = {
-  SHARE: ["MINE", "WINNER", "FINAL", "STEPS", "REVEAL"],
+  SHARE: ["MINE", "WINNER", "FINAL", "REVEAL"],
   AI: ["AGREE", "DISAGREE"],
   HINT: ["TOO_EASY", "GOOD", "TOO_HARD"],
 };

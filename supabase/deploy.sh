@@ -9,13 +9,16 @@ URL=$(value SUPABASE_PROJECT_URL); URL=${URL%/}
 REF=${URL#https://}; REF=${REF%%.*}
 export SUPABASE_DB_PASSWORD; SUPABASE_DB_PASSWORD=$(value SUPABASE_DATABASE_PW)
 OPENAI=$(value OPENAI_API)
-[ -n "$REF" ] && [ -n "$SUPABASE_DB_PASSWORD" ] && [ -n "$OPENAI" ] || { echo ".env 값을 확인하세요."; exit 1; }
+DISCORD=$(value DISCORD_WEBHOOK)
+# 제시어 검수 페이지. web/ 폴더를 GitHub Pages로 올린 주소다.
+REVIEW_PAGE=https://yoy0z-maps.github.io/Took/review/
+[ -n "$REF" ] && [ -n "$SUPABASE_DB_PASSWORD" ] && [ -n "$OPENAI" ] && [ -n "$DISCORD" ] || { echo ".env 값을 확인하세요."; exit 1; }
 
 # 비밀값은 명령줄 인자로 넘기지 않고, 끝나면 지우는 임시 파일로만 넘긴다.
 umask 077
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 CRON=$(openssl rand -hex 24)
-printf 'OPENAI_API=%s\nCRON_SECRET=%s\n' "$OPENAI" "$CRON" > "$TMP/secrets.env"
+printf 'OPENAI_API=%s\nCRON_SECRET=%s\nDISCORD_WEBHOOK=%s\nREVIEW_PAGE=%s\n' "$OPENAI" "$CRON" "$DISCORD" "$REVIEW_PAGE" > "$TMP/secrets.env"
 cat > "$TMP/vault.sql" <<SQL
 delete from vault.secrets where name in ('took_api_url', 'took_cron_secret');
 select vault.create_secret('$URL/functions/v1/api', 'took_api_url') is not null
