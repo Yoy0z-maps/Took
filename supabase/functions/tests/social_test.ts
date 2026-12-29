@@ -37,12 +37,12 @@ scenario("제시어는 차례에서 본 사람에게만 보인다", async (w) =>
   const seen = async () =>
     await Promise.all(order.map(async (u) => (await w.current(group, u)).prompt));
   eq(await seen(), [PROMPTS[0], null, null]);
-  await w.play(group, order[0], { answer: "초록 가시" });
+  await w.play(group, order[0]);
   eq(await seen(), [PROMPTS[0], null, null]);
 });
 
 scenario("불참하면 다음 사람에게 넘어가고 마지막 사람이 맞힌다", async (w) => {
-  const { group, users } = await w.group(4); // DRAW DESCRIBE DRAW GUESS
+  const { group, users } = await w.group(4);
   await w.tick(21);
   const order = await w.order(group, users[0]);
   await w.play(group, order[0]);
@@ -59,12 +59,10 @@ scenario("불참하면 다음 사람에게 넘어가고 마지막 사람이 맞�
   );
   eq(await w.fails(409, order[1], "POST", `/groups/${group}/sit-out`), "NOTHING_TO_SKIP");
   eq(await w.fails(409, order[0], "POST", `/groups/${group}/sit-out`), "NOTHING_TO_SKIP");
-  // 두 명이 남으면 그림을 이어받은 사람과 맞히는 사람으로 끝난다.
-  for (const u of order.slice(2)) {
-    if (await w.current(group, u)) await w.play(group, u, { answer: PROMPTS[0] });
-  }
+  await w.play(group, order[2]);
+  await w.play(group, order[3], { answer: PROMPTS[0] });
   const [done] = await w.call(order[1], "GET", `/groups/${group}/rounds`);
-  eq(done.guessed_correctly !== null, true); // 불참한 사람도 결과를 본다
+  eq(done.guessed_correctly, true); // 불참한 사람도 결과를 본다
 });
 
 scenario("내 차례 전에도 불참할 수 있고 순서가 이어진다", async (w) => {

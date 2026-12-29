@@ -6,7 +6,7 @@ import type { Difficulty } from "../domain/types.ts";
 const WEEKLY: Record<Difficulty, number> = { EASY: 4, NORMAL: 3 };
 
 const SYSTEM = `너는 친구들끼리 하는 그림 릴레이 게임의 한국어 제시어를 만든다.
-첫 사람이 제시어를 보고 그림을 그리고, 뒷사람들이 그림과 짧은 글로 이어 전달한 뒤, 마지막 사람이 처음 제시어를 맞힌다.
+첫 사람이 제시어를 보고 그림을 그리고, 뒷사람들이 앞 그림만 보고 짐작해서 다시 그린 뒤, 마지막 사람이 처음 제시어를 맞힌다.
 
 난이도
 - EASY: 명사 하나. 예: 우산, 문어

@@ -1,19 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SketchPage } from '@/components/sketch';
 import { Body, Button, Card, Drawing, Field, Loading, Note, Problem, Screen, Title, useAction } from '@/components/ui';
 import { DrawingPad } from '@/drawing/DrawingPad';
 import { renderPng, type Stroke } from '@/drawing/strokes';
-import { api, type Role, type Submitted, type TurnInput } from '@/lib/api';
+import { api, type Submitted, type TurnInput } from '@/lib/api';
 import { refreshWidget } from '@/lib/widgetSync';
-
-const TASK: Record<Role, string> = {
-  HINT: '제시어를 그대로 쓰지 말고 다른 말로 알려 주세요.',
-  DRAW: '그림으로 그려 주세요.',
-  DESCRIBE: '무슨 그림인지 글로 적어 주세요.',
-  GUESS: '처음 제시어가 무엇이었을까요?',
-};
 
 interface Draft {
   text: string;
@@ -32,6 +25,7 @@ export default function TurnScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [input, setInput] = useState<TurnInput | null>(null);
   const [error, setError] = useState<Error | null>(null);
+  const [big, setBig] = useState(false);
   // 앱이 꺼져도 이어서 할 수 있게 쓰던 내용을 기기에 남긴다.
   const draftKey = `draft-${id}`;
   const [draft, setDraft] = useState(() => readDraft(draftKey));
@@ -74,17 +68,38 @@ export default function TurnScreen() {
 
   return (
     <Screen>
-      {input.drawing_url ? (
-        <SketchPage style={styles.page}>
-          <Note>앞 사람이 그린 그림</Note>
-          <Drawing path={input.drawing_url} label="앞 사람이 그린 그림" />
-          <Body>{TASK[input.role]}</Body>
-        </SketchPage>
+      {input.drawing_url && drawing && !big ? (
+        // 그림판이 한 화면에 들어오도록 앞 그림을 작게 두고, 누르면 크게 보여 준다.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="앞 사람이 그린 그림 크게 보기"
+          onPress={() => setBig(true)}
+          style={styles.row}
+        >
+          <View style={styles.small}>
+            <SketchPage scale={0.5}>
+              <Drawing path={input.drawing_url} label="앞 사람이 그린 그림" />
+            </SketchPage>
+          </View>
+          <View style={styles.task}>
+            <Body>무엇을 그린 걸까요?</Body>
+            <Body>짐작한 걸 그려 주세요.</Body>
+            <Note>그림을 누르면 커져요.</Note>
+          </View>
+        </Pressable>
+      ) : input.drawing_url ? (
+        <Pressable disabled={!drawing} onPress={() => setBig(false)}>
+          <SketchPage style={styles.page}>
+            <Note>{drawing ? '누르면 다시 작아져요.' : '앞 사람이 그린 그림'}</Note>
+            <Drawing path={input.drawing_url} label="앞 사람이 그린 그림" />
+            <Body>{drawing ? '무엇을 그린 걸까요? 짐작한 걸 그려 주세요.' : '처음 제시어가 무엇이었을까요?'}</Body>
+          </SketchPage>
+        </Pressable>
       ) : (
         <Card>
           <Note>{input.kind === 'PROMPT' ? '오늘의 제시어' : '앞 사람이 적은 글'}</Note>
           <Title>{input.text}</Title>
-          <Body>{TASK[input.role]}</Body>
+          <Body>그림으로 그려 주세요.</Body>
         </Card>
       )}
       {drawing ? (
@@ -93,8 +108,8 @@ export default function TurnScreen() {
         <Field
           value={draft.text}
           onChangeText={(text) => setDraft((d) => ({ ...d, text }))}
-          maxLength={input.role === 'GUESS' ? 40 : 80}
-          placeholder={input.role === 'GUESS' ? '정답' : '여기에 적어 주세요'}
+          maxLength={40}
+          placeholder="정답"
         />
       )}
       <Problem error={submit.error} />
@@ -104,4 +119,9 @@ export default function TurnScreen() {
   );
 }
 
-const styles = StyleSheet.create({ page: { paddingHorizontal: 10, paddingBottom: 10, gap: 4 } });
+const styles = StyleSheet.create({
+  page: { paddingHorizontal: 10, paddingBottom: 10, gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  small: { width: 150 },
+  task: { flex: 1, gap: 2 },
+});

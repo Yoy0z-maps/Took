@@ -23,8 +23,8 @@ for (const size of [2, 3, 4, 5]) {
       const given = await w.call(user, "GET", `/turns/${turn.turn_id}/input`);
       eq(given.text === PROMPTS[0], i === 0);
       const last = i === size - 1;
-      if (last) eq([turn.role, given.kind], ["GUESS", "DRAWING"]);
-      await w.play(group, user, { answer: last ? PROMPTS[0] : "뾰족한 초록 식물" });
+      eq([turn.role, given.kind], [last ? "GUESS" : "DRAW", i ? "DRAWING" : "PROMPT"]);
+      await w.play(group, user, { answer: PROMPTS[0] });
     }
     const [done] = await w.call(users[0], "GET", `/groups/${group}/rounds`);
     eq(done.guessed_correctly, true);
@@ -143,13 +143,35 @@ scenario("재시도와 잘못된 차례", async (w) => {
   eq((await w.pushes("ROUND_COMPLETED")).length, 2);
 });
 
-scenario("잘못된 그림과 힌트를 거부한다", async (w) => {
+scenario("예전 글 릴레이는 그림으로 이어지고 기록은 남는다", async (w) => {
+  const { group, users } = await w.group(4);
+  await w.tick(21);
+  const [a, b, c, d] = await w.order(group, users[0]);
+  await sql`update turns set role = 'HINT' where user_id = ${a}`;
+  await sql`update turns set role = 'DESCRIBE' where user_id = ${c}`;
+  await sql.unsafe(
+    await Deno.readTextFile(
+      new URL("../../migrations/20261229000700_drawing_relay.sql", import.meta.url),
+    ),
+  );
+  for (const user of [a, b, c]) {
+    eq((await w.current(group, user)).my_turn.role, "DRAW");
+    await w.play(group, user);
+  }
+  await w.play(group, d);
+  await sql`update turns set role = 'DESCRIBE' where user_id = ${c}`;
+  await sql`update submissions set kind = 'TEXT', body = '초록 식물', image_key = null
+    where turn_id = (select id from turns where user_id = ${c})`;
+  const [done] = await w.call(d, "GET", `/groups/${group}/rounds`);
+  const { steps } = await w.call(d, "GET", `/rounds/${done.round_id}/result`);
+  eq([steps[2].role, steps[2].text, steps[2].drawing_url], ["DESCRIBE", "초록 식물", null]);
+});
+
+scenario("잘못된 제출을 거부한다", async (w) => {
   const { group, users } = await w.group(3);
   await w.tick(21);
   const [first, second] = await w.order(group, users[0]);
-  const leaked = await w.play(group, first, { answer: "이건 선 인 장!", expect: 422 });
-  eq(leaked.error.code, "HINT_REVEALS_PROMPT");
-  await w.play(group, first, { answer: "뾰족한 식물" });
+  await w.play(group, first);
   const turn = (await w.current(group, second)).my_turn.turn_id;
   const reject = async (png: Uint8Array) =>
     (await w.draw(second, turn, png, { expect: 422 })).error.code;
@@ -157,6 +179,9 @@ scenario("잘못된 그림과 힌트를 거부한다", async (w) => {
   eq(await reject(new TextEncoder().encode("그림이 아님".repeat(10))), "VALIDATION_ERROR");
   eq(await reject(drawing().slice(0, 60)), "VALIDATION_ERROR");
   eq(await reject(drawing(false, 1200)), "VALIDATION_ERROR");
+  // 그림 차례에는 글을 낼 수 없다.
+  const text = { json: { text: "선인장" }, headers: { "Idempotency-Key": "12345678" } };
+  eq(await w.fails(409, second, "POST", `/turns/${turn}/text`, text), "ROLE_MISMATCH");
   eq((await w.current(group, second)).my_turn.status, "ACTIVE");
 });
 
@@ -193,10 +218,10 @@ scenario("위젯 상태와 블러", async (w) => {
   const mine = await widget(a);
   eq([mine.state, mine.blurred], ["LATEST_DRAWING", true]);
   eq([(await widget(b)).state, (await widget(b)).blurred], ["MY_TURN", false]);
-  await w.play(group, b, { answer: "초록색 풍선" });
-  eq((await widget(c)).text, "초록색 풍선");
-  const seen = await widget(d); // 글이 최신이어도 가장 최근 '그림'을 보여준다
-  eq([seen.state, seen.drawing_by, seen.blurred], ["LATEST_DRAWING", w.names.get(a)!, true]);
+  await w.play(group, b);
+  eq([(await widget(c)).state, (await widget(c)).drawing_by], ["MY_TURN", w.names.get(b)!]);
+  const seen = await widget(d);
+  eq([seen.state, seen.drawing_by, seen.blurred], ["LATEST_DRAWING", w.names.get(b)!, true]);
   assert(seen.nudge_available_at);
   const blurred = seen.drawing_url.replace("/api/v1", "");
   const original = blurred.replace("/blurred", "");
@@ -218,7 +243,7 @@ scenario("완성 전에는 아무것도 새지 않는다", async (w) => {
   for (const user of (await w.order(group, users[0])).slice(1)) {
     const view = await w.current(group, user);
     const raw = JSON.stringify(view);
-    assert(!raw.includes(PROMPTS[0]) && !raw.includes("HINT"));
+    assert(!raw.includes(PROMPTS[0]));
     await w.fails(409, user, "GET", `/rounds/${view.round_id}/result`);
   }
 });

@@ -1,5 +1,5 @@
 import type { Db, Group, Prompt, Round, Submission, Turn } from "../db.ts";
-import { assignOrder, MIN_MEMBERS, planRoles, replanRoles } from "../domain/relay.ts";
+import { assignOrder, MIN_MEMBERS, planRoles } from "../domain/relay.ts";
 import { nextOpening } from "../domain/schedule.ts";
 import type { Content } from "../domain/types.ts";
 import { conflict } from "../errors.ts";
@@ -120,26 +120,24 @@ export async function completeRound(db: Db, round: Round, correct: boolean, now:
   }
 }
 
-/** 이 사람이 빠졌을 때의 역할. plan이 null이면 릴레이를 끝낼 수 없다. */
+/** 이 사람이 빠졌을 때 남는 차례와 그 역할. roles가 null이면 릴레이를 끝낼 수 없다. */
 async function planWithout(db: Db, turns: Turn[], mine: Turn) {
-  const active = turns.find((t) => t.status === "ACTIVE" && t !== mine);
-  const waiting = turns.filter((t) => t.status === "WAITING" && t !== mine);
+  const left = turns.filter((t) => isLeft(t) && t !== mine);
   const source = turns.findLast((t) => t.status === "SUBMITTED");
   const given: Content = source ? (await getSubmission(db, source.id))!.kind : "PROMPT";
-  return { active, waiting, plan: replanRoles(waiting.length, given, active?.role ?? null) };
+  return { left, roles: planRoles(left.length, given) };
 }
 
 async function applyPlan(
   db: Db,
   round: Round,
-  { active, waiting, plan }: Awaited<ReturnType<typeof planWithout>>,
+  { left, roles }: Awaited<ReturnType<typeof planWithout>>,
   now: Date,
 ) {
-  if (active) await db`update turns set role = ${plan!.active} where id = ${active.id}`;
-  for (const [i, turn] of waiting.entries()) {
-    await db`update turns set role = ${plan!.waiting[i]} where id = ${turn.id}`;
+  for (const [i, turn] of left.entries()) {
+    await db`update turns set role = ${roles![i]} where id = ${turn.id}`;
   }
-  if (!active) await activateNext(db, round, now);
+  if (!left.some((t) => t.status === "ACTIVE")) await activateNext(db, round, now);
 }
 
 const isLeft = (turn?: Turn) => turn?.status === "WAITING" || turn?.status === "ACTIVE";
@@ -153,7 +151,7 @@ export async function dropParticipant(db: Db, group: Group, userId: string, now:
   if (!mine || !isLeft(mine)) return;
   await db`update turns set status = 'REMOVED' where id = ${mine.id}`;
   const next = await planWithout(db, turns, mine);
-  if (next.plan) return await applyPlan(db, round, next, now);
+  if (next.roles) return await applyPlan(db, round, next, now);
   // 추측할 그림을 만들 수 없다. 같은 제시어로 다음 날 다시 시작한다.
   await db`
     update turns set status = 'REMOVED'
@@ -184,7 +182,7 @@ export async function sitOut(
   }
   if (mine.rest_until && mine.rest_until > now) return mine.rest_until;
   const next = await planWithout(db, turns, mine);
-  if (next.plan) {
+  if (next.roles) {
     await db`update turns set status = 'SKIPPED' where id = ${mine.id}`;
     await applyPlan(db, round, next, now);
     return null;

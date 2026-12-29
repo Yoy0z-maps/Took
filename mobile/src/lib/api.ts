@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import type { WidgetResponse } from '@/widget/content';
 import { supabase, SUPABASE_URL } from './supabase';
 
+/** HINT와 DESCRIBE는 예전 릴레이의 기록에만 남아 있다. */
 export type Role = 'HINT' | 'DRAW' | 'DESCRIBE' | 'GUESS';
 export interface Profile {
   user_id: string;

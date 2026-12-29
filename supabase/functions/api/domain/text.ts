@@ -5,8 +5,5 @@ export const normalize = (text: string): string =>
 export const isCorrect = (guess: string, prompt: string, aliases: string[]): boolean =>
   [prompt, ...aliases].some((answer) => normalize(answer) === normalize(guess));
 
-export const reveals = (hint: string, prompt: string): boolean =>
-  normalize(hint).includes(normalize(prompt));
-
 export const collapse = (text: string): string => text.trim().replace(/\s+/g, " ");
 export const lengthOf = (text: string): number => [...text].length;

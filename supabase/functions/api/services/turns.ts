@@ -1,7 +1,7 @@
 import type { Db, Round, Turn } from "../db.ts";
 import type { Drawing } from "../domain/drawing.ts";
 import { nudgeAvailableAt } from "../domain/nudge.ts";
-import { collapse, isCorrect, lengthOf, reveals } from "../domain/text.ts";
+import { collapse, isCorrect, lengthOf } from "../domain/text.ts";
 import { outputOf } from "../domain/types.ts";
 import { conflict, invalid, notFound } from "../errors.ts";
 import type { DrawingStore } from "../storage.ts";
@@ -75,12 +75,7 @@ export async function submit(
       store.put(`${imageKey}.blurred.png`, drawing.blurred),
     ]);
   } else {
-    const limit = turn.role === "GUESS" ? 40 : 80;
-    if (!text || lengthOf(text) > limit) throw invalid(`1~${limit}자로 적어 주세요.`);
-    // 제시어를 본 사람에게만 검사한다. 다른 사람에게 하면 정답 여부가 새어 나간다.
-    if (turn.input_kind === "PROMPT" && reveals(text, round.prompt_text)) {
-      throw invalid("제시어를 그대로 쓰면 안 돼요.", "HINT_REVEALS_PROMPT");
-    }
+    if (!text || lengthOf(text) > 40) throw invalid("1~40자로 적어 주세요.");
   }
   await db`
     insert into submissions
