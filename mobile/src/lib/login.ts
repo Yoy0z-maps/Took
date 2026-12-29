@@ -1,0 +1,55 @@
+import * as Apple from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
+import * as WebBrowser from 'expo-web-browser';
+import { supabase, SUPABASE_URL } from './supabase';
+
+const REDIRECT = 'took://auth/callback';
+
+/** 브라우저에서 로그인하고 앱으로 돌아온다. 사용자가 닫으면 조용히 끝난다. */
+export async function loginWithBrowser(provider: 'google' | 'kakao'): Promise<void> {
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: REDIRECT, skipBrowserRedirect: true },
+  });
+  if (error) throw error;
+  const result = await WebBrowser.openAuthSessionAsync(data.url, REDIRECT);
+  if (result.type !== 'success') return;
+  const params = new URL(result.url).searchParams;
+  const code = params.get('code');
+  if (!code) throw new Error('로그인하지 못했어요. 다시 시도해 주세요.');
+  const exchanged = await supabase.auth.exchangeCodeForSession(code);
+  if (exchanged.error) throw exchanged.error;
+}
+
+export async function loginWithApple(): Promise<void> {
+  const nonce = Crypto.randomUUID();
+  let credential;
+  try {
+    credential = await Apple.signInAsync({
+      requestedScopes: [Apple.AppleAuthenticationScope.EMAIL],
+      nonce: await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nonce),
+    });
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return;
+    throw e;
+  }
+  if (!credential.identityToken) throw new Error('로그인하지 못했어요. 다시 시도해 주세요.');
+  const { error } = await supabase.auth.signInWithIdToken({
+    provider: 'apple',
+    token: credential.identityToken,
+    nonce,
+  });
+  if (error) throw error;
+}
+
+/** 내 컴퓨터의 Supabase로 개발할 때만 이름으로 바로 로그인한다. */
+export const canUseTestLogin = __DEV__ && /^http:\/\/(127\.0\.0\.1|localhost):/.test(SUPABASE_URL);
+
+export async function loginForTest(name: string): Promise<void> {
+  if (!canUseTestLogin) return;
+  const account = { email: `${name}@took.test`, password: `local-${name}-only` };
+  const login = await supabase.auth.signInWithPassword(account);
+  if (!login.error) return;
+  const { error } = await supabase.auth.signUp(account);
+  if (error) throw error;
+}
