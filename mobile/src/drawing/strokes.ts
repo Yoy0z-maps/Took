@@ -1,4 +1,4 @@
-import { FilterMode, ImageFormat, MipmapMode, PaintStyle, Skia, StrokeCap, StrokeJoin, type SkPathBuilder } from '@shopify/react-native-skia';
+import { FilterMode, ImageFormat, MipmapMode, PaintStyle, Skia, StrokeCap, StrokeJoin, type SkImage, type SkPathBuilder } from '@shopify/react-native-skia';
 import { RING, RING_COLOR, ringXs } from '@/components/sketch';
 import { INK } from '@/theme';
 
@@ -25,8 +25,7 @@ export function trace(builder: SkPathBuilder, p: number[], scale = 1): void {
   builder.lineTo(at(p.length - 2), at(p.length - 1));
 }
 
-/** 서버에 보낼 PNG. size를 작게 주면 위젯용 흐린 그림이 된다. */
-export function renderPng(strokes: Stroke[], size = CANVAS_SIZE): Uint8Array {
+export function renderImage(strokes: Stroke[], size = CANVAS_SIZE): SkImage {
   const surface = Skia.Surface.MakeOffscreen(size, size);
   if (!surface) throw new Error('그림을 저장할 수 없어요.');
   const canvas = surface.getCanvas();
@@ -47,8 +46,12 @@ export function renderPng(strokes: Stroke[], size = CANVAS_SIZE): Uint8Array {
   surface.flush();
   const image = surface.makeImageSnapshot().makeNonTextureImage();
   if (!image) throw new Error('그림을 저장할 수 없어요.');
-  return image.encodeToBytes(ImageFormat.PNG);
+  return image;
 }
+
+/** 서버에 보낼 PNG. size를 작게 주면 위젯용 흐린 그림이 된다. */
+export const renderPng = (strokes: Stroke[], size = CANVAS_SIZE): Uint8Array =>
+  renderImage(strokes, size).encodeToBytes(ImageFormat.PNG);
 
 /** 사진이나 그림의 가운데를 정사각형으로 잘라 작은 PNG로 만든다. */
 export function squarePng(encoded: Uint8Array, size: number): Uint8Array {

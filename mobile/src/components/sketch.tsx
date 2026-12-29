@@ -16,7 +16,7 @@ function randomFrom(seed: number) {
 }
 
 /** 손으로 그은 듯 살짝 흔들리는 둥근 네모. */
-function wobblyBox(width: number, height: number, radius: number, seed: number, wobble: number): string {
+export function wobblyBox(width: number, height: number, radius: number, seed: number, wobble: number): string {
   const pad = 2.5;
   const w = width - pad * 2;
   const h = height - pad * 2;
@@ -151,7 +151,7 @@ export function SketchPage({ children, scale = 1, style }: PropsWithChildren<{ s
   );
 }
 
-const DOODLES = {
+export const DOODLES = {
   star: 'M20 4 L25 15 L37 16 L28 24 L31 36 L20 30 L10 36 L12 24 L3 16 L15 15 Z',
   heart: 'M20 35 C2 22 3 7 13 7 C18 7 20 12 20 14 C21 11 24 6 29 7 C39 9 36 23 20 35 Z',
   cloud: 'M10 30 C1 30 2 19 10 19 C10 9 24 7 26 16 C36 13 40 29 30 30 Z',

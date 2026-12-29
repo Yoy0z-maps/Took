@@ -26,9 +26,14 @@ interface Props {
   strokes: Stroke[];
   /** 빠르게 이어 그려도 선이 빠지지 않도록 바꾸는 함수를 넘긴다. */
   onChange: (update: (strokes: Stroke[]) => Stroke[]) => void;
+  /** 고칠 수 없는 앞 사람의 선. */
+  base?: Stroke[];
+  /** 색만 고른다. 지우개, 굵기, 되돌리기가 없다. */
+  simple?: boolean;
+  locked?: boolean;
 }
 
-export function DrawingPad({ strokes, onChange }: Props) {
+export function DrawingPad({ strokes, onChange, base, simple = false, locked = false }: Props) {
   const size = useWindowDimensions().width - 36 - FRAME * 2;
   const [color, setColor] = useState(COLORS[0][1]);
   const [width, setWidth] = useState(WIDTHS[1][1]);
@@ -51,12 +56,13 @@ export function DrawingPad({ strokes, onChange }: Props) {
           size={size}
           color={color}
           width={width}
-          strokes={strokes}
+          strokes={base ? [...base, ...strokes] : strokes}
+          locked={locked}
           onStroke={(points) => onChange((all) => [...all, { color, width, points }])}
         />
       </SketchPage>
       <View style={styles.row}>
-        {COLORS.map(([name, value]) => (
+        {(simple ? COLORS.slice(0, -1) : COLORS).map(([name, value]) => (
           <Pressable
             key={value}
             accessibilityLabel={name}
@@ -75,10 +81,12 @@ export function DrawingPad({ strokes, onChange }: Props) {
           </Pressable>
         ))}
       </View>
-      <View style={styles.row}>
-        {WIDTHS.map(([label, value]) => chip(label, () => setWidth(value), value === width))}
-        {chip('되돌리기', () => onChange((all) => all.slice(0, -1)))}
-      </View>
+      {simple ? null : (
+        <View style={styles.row}>
+          {WIDTHS.map(([label, value]) => chip(label, () => setWidth(value), value === width))}
+          {chip('되돌리기', () => onChange((all) => all.slice(0, -1)))}
+        </View>
+      )}
     </>
   );
 }

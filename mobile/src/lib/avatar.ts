@@ -1,11 +1,11 @@
 import { File } from 'expo-file-system';
 import { squarePng } from '@/drawing/strokes';
-import { api, type Profile } from './api';
+import { api, type Me } from './api';
 
 /** 화면에 가장 크게 보이는 크기(약 130pt)의 두 배쯤. */
 export const AVATAR_SIZE = 320;
 
-export const saveAvatar = (image: Uint8Array): Promise<Profile> => api.saveAvatar(squarePng(image, AVATAR_SIZE));
+export const saveAvatar = (image: Uint8Array): Promise<Me> => api.saveAvatar(squarePng(image, AVATAR_SIZE));
 
 /** 사진첩에서 고른 사진. 취소하면 null. */
 export async function pickPhoto(): Promise<Uint8Array | null> {

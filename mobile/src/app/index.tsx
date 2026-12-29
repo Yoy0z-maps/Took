@@ -48,6 +48,7 @@ export default function Home() {
           detail={
             <>
               <Note>{status(group, profile?.user_id)}</Note>
+              {group.games_to_do ? <Body>{`지금 할 수 있는 게임 ${group.games_to_do}개!`}</Body> : null}
               <Avatars people={group.members} />
             </>
           }

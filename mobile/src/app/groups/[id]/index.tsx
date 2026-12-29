@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PersonRow } from '@/components/Avatars';
+import { GamesToday } from '@/components/GamesToday';
 import { Crayon, Doodle } from '@/components/sketch';
 import { Body, Button, Card, Loading, Note, Problem, Row, Screen, TextButton, Title, useAction } from '@/components/ui';
 import { api, type Group, type PastRound, type Round, type Step } from '@/lib/api';
@@ -20,9 +21,15 @@ export default function GroupScreen() {
   const [sent, setSent] = useState('');
 
   const load = useCallback(async () => {
-    const [group, round, history] = await Promise.all([api.group(id), api.currentRound(id), api.history(id)]);
+    const [group, round, history, games] = await Promise.all([
+      api.group(id),
+      api.currentRound(id),
+      api.history(id),
+      // 게임을 못 불러와도 릴레이는 할 수 있어야 한다.
+      api.games(id).catch(() => null),
+    ]);
     showInWidget(id);
-    return { group, round, history };
+    return { group, round, history, games };
   }, [id]);
   const { data, error, reload, refresh, refreshing } = useLoad(load);
 
@@ -51,7 +58,7 @@ export default function GroupScreen() {
       <Loading />
     );
   }
-  const { group, round, history } = data;
+  const { group, round, history, games } = data;
   const mine = round?.my_turn;
   const active = round?.steps.find((s) => s.status === 'ACTIVE');
   const me = round?.steps.find((s) => s.user_id === (mine?.status === 'ACTIVE' ? active?.user_id : null));
@@ -122,6 +129,7 @@ export default function GroupScreen() {
           <Problem error={sitOut.error} />
         </Card>
       ) : null}
+      {games ? <GamesToday groupId={id} games={games} /> : null}
       <PushInvite />
       {history.length ? <Title>지난 릴레이</Title> : null}
       {history.map((past) => (
