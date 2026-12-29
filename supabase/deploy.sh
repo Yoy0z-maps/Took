@@ -14,7 +14,8 @@ DISCORD=$(value DISCORD_WEBHOOK)
 REVIEW_PAGE=https://yoy0z-maps.github.io/Took/review/
 # Apple로 로그인한 계정을 지울 때 쓰는 열쇠(선택). .env와 같은 폴더의 AuthKey_<키 ID>.p8 파일이다.
 APPLE_TEAM=$(value APPLE_TEAM_ID)
-APPLE_KEY=$(value APPLE_KEY_ID)
+# 푸시(APNs) 키는 Expo에 올려 두고 여기서는 쓰지 않는다. APPLE_KEY_ID는 예전 이름이다.
+APPLE_KEY=$(value APPLE_KEY_ID_FOR_SIGN_IN); APPLE_KEY=${APPLE_KEY:-$(value APPLE_KEY_ID)}
 APPLE_FILE=$(dirname "$(readlink .env || echo .env)")/AuthKey_$APPLE_KEY.p8
 [ -n "$REF" ] && [ -n "$SUPABASE_DB_PASSWORD" ] && [ -n "$OPENAI" ] && [ -n "$DISCORD" ] || { echo ".env 값을 확인하세요."; exit 1; }
 
@@ -27,6 +28,8 @@ if [ -n "$APPLE_KEY" ]; then
   [ -n "$APPLE_TEAM" ] && [ -f "$APPLE_FILE" ] || { echo "APPLE_TEAM_ID와 $APPLE_FILE 파일을 확인하세요."; exit 1; }
   printf 'APPLE_TEAM_ID=%s\nAPPLE_KEY_ID=%s\nAPPLE_PRIVATE_KEY="%s"\n' "$APPLE_TEAM" "$APPLE_KEY" \
     "$(awk '{printf "%s\\n", $0}' "$APPLE_FILE")" >> "$TMP/secrets.env"
+elif [ -n "$APPLE_TEAM" ]; then
+  echo ".env에 APPLE_TEAM_ID는 있는데 APPLE_KEY_ID_FOR_SIGN_IN이 없습니다."; exit 1
 else
   echo "Apple 열쇠가 없어, Apple 계정 연결은 이용자가 직접 끊도록 안내합니다."
 fi

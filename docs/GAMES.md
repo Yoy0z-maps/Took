@@ -83,7 +83,7 @@
 - 툭AI가 아직 보지 않은 판이면 툭AI를 부르지 않는다.
 - Apple로 로그인한 사람은 지우기 직전에 Apple에서 한 번 더 확인하고, 서버가 Apple 연결을 끊는다. 아래 열쇠가 없으면 계정은 지우고, 연결은 설정 앱에서 직접 끊도록 안내한다.
 
-Apple 열쇠는 Apple Developer의 Keys에서 "Sign in with Apple"을 켜고 `com.yoy0zmaps.took`을 골라 만든다. 받은 `AuthKey_<키 ID>.p8`을 `.env`와 같은 폴더에 두고, `.env`에 `APPLE_TEAM_ID`와 `APPLE_KEY_ID`를 적은 뒤 `supabase/deploy.sh`를 실행한다.
+Apple 열쇠는 Apple Developer의 Keys에서 "Sign in with Apple"을 켜고 `com.yoy0zmaps.took`을 골라 만든다. 받은 `AuthKey_<키 ID>.p8`을 `.env`와 같은 폴더에 두고, `.env`에 `APPLE_TEAM_ID`와 `APPLE_KEY_ID_FOR_SIGN_IN`을 적은 뒤 `supabase/deploy.sh`를 실행한다.
 
 ## 출시 전에 확인할 것
 
