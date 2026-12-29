@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "툭!",
+    "slug": "took",
+    "scheme": "took",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.johnhan.took",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.johnhan.took",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-notifications",
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.com.johnhan.took",
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "TookWidget",
+              "displayName": "툭!",
+              "description": "내 차례와 친구의 최근 그림을 보여줘요.",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "systemMedium"],
+                "initialLayout": "./src/widget/TookWidget.ios.tsx"
+              },
+              "android": {
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "initialLayout": "./src/widget/TookWidget.android.tsx"
+              }
+            }
+          ]
+        }
+      ]
+    ]
+  }
+}
