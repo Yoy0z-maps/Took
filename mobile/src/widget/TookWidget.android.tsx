@@ -16,13 +16,14 @@ import type { WidgetContent } from './content';
 // 위젯 함수는 따로 떼어 실행되므로 상수도 모두 함수 안에 둔다.
 const TookWidget = (props: WidgetContent) => {
   'widget';
-  const INK = '#2B2118';
+  const INK = '#2B211A';
+  const SOFT = '#7D6F5E';
   return (
     <Row
       verticalAlignment="center"
       modifiers={[
         fillMaxSize(),
-        background('#FFF4DC'),
+        background('#FFF6E3'),
         cornerRadius(20),
         paddingAll(14),
         openURL(props.url),
@@ -38,14 +39,14 @@ const TookWidget = (props: WidgetContent) => {
       ) : null}
       {props.image ? <Spacer modifiers={[width(14)]} /> : null}
       <Column>
-        <Text color={INK} style={{ fontSize: 12 }}>
+        <Text color={SOFT} style={{ fontSize: 12 }}>
           {props.group}
         </Text>
         <Text color={INK} style={{ fontSize: props.image ? 17 : 24, fontWeight: 'bold' }}>
           {props.headline}
         </Text>
         {props.detail ? (
-          <Text color={INK} style={{ fontSize: 13 }}>
+          <Text color={SOFT} style={{ fontSize: 13 }}>
             {props.detail}
           </Text>
         ) : null}
@@ -53,7 +54,7 @@ const TookWidget = (props: WidgetContent) => {
         {props.button ? (
           <Box
             modifiers={[
-              background('#E4572E'),
+              background('#F2603C'),
               cornerRadius(18),
               padding(14, 8, 14, 8),
               openURL(props.buttonUrl),

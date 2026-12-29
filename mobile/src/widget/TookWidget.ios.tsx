@@ -10,6 +10,7 @@ import {
   lineLimit,
   padding,
   resizable,
+  strokeBorder,
   widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
@@ -18,9 +19,13 @@ import type { WidgetContent } from './content';
 // 위젯 함수는 따로 떼어 실행되므로 상수도 모두 함수 안에 둔다.
 const TookWidget = (props: WidgetContent, environment: WidgetEnvironment) => {
   'widget';
-  const INK = '#2B2118';
+  const INK = '#2B211A';
+  const SOFT = '#7D6F5E';
+  // 연필로 두른 듯한 테두리.
+  const line = (cornerRadius: number) =>
+    strokeBorder({ content: INK, style: { lineWidth: 2 }, shape: 'roundedRectangle', cornerRadius });
   const small = environment.widgetFamily === 'systemSmall';
-  const surface = [containerBackground('#FFF4DC', 'widget'), widgetURL(props.url)];
+  const surface = [containerBackground('#FFF6E3', 'widget'), widgetURL(props.url)];
   const picture = (size: number) => (
     <Image
       uiImage={props.image}
@@ -29,6 +34,7 @@ const TookWidget = (props: WidgetContent, environment: WidgetEnvironment) => {
         aspectRatio({ contentMode: 'fill' }),
         frame({ width: size, height: size }),
         clipShape('roundedRectangle', 14),
+        line(14),
       ]}
     />
   );
@@ -39,7 +45,7 @@ const TookWidget = (props: WidgetContent, environment: WidgetEnvironment) => {
         {props.image ? (
           picture(88)
         ) : (
-          <Text modifiers={[font({ size: 12 }), foregroundStyle(INK)]}>{props.group}</Text>
+          <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(SOFT)]}>{props.group}</Text>
         )}
         <Text
           modifiers={[
@@ -57,7 +63,7 @@ const TookWidget = (props: WidgetContent, environment: WidgetEnvironment) => {
     <HStack spacing={14} modifiers={surface}>
       {props.image ? picture(122) : null}
       <VStack alignment="leading" spacing={6}>
-        <Text modifiers={[font({ size: 12 }), foregroundStyle(INK)]}>{props.group}</Text>
+        <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(SOFT)]}>{props.group}</Text>
         <Text
           modifiers={[
             font({ size: props.image ? 17 : 26, weight: 'bold' }),
@@ -68,7 +74,7 @@ const TookWidget = (props: WidgetContent, environment: WidgetEnvironment) => {
           {props.headline}
         </Text>
         {props.detail ? (
-          <Text modifiers={[font({ size: 13 }), foregroundStyle(INK)]}>{props.detail}</Text>
+          <Text modifiers={[font({ size: 13 }), foregroundStyle(SOFT)]}>{props.detail}</Text>
         ) : null}
         {props.button ? (
           <Link destination={props.buttonUrl}>
@@ -77,8 +83,9 @@ const TookWidget = (props: WidgetContent, environment: WidgetEnvironment) => {
                 font({ size: 14, weight: 'bold' }),
                 foregroundStyle('#FFFFFF'),
                 padding({ horizontal: 14, vertical: 8 }),
-                background('#E4572E'),
-                clipShape('capsule'),
+                background('#F2603C'),
+                clipShape('roundedRectangle', 17),
+                line(17),
               ]}
             >
               {props.button}
