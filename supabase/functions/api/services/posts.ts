@@ -1,5 +1,6 @@
 // 마이 페이지, 메인, 스토리에 놓이는 그림. 누가 무엇을 볼 수 있는지는 모두 visibleTo가 정한다.
 import type { Db, Sql } from "../db.ts";
+import type { Decoration } from "../domain/decorations.ts";
 import type { Drawing } from "../domain/drawing.ts";
 import type { Mode } from "../domain/games.ts";
 import { inLanguage, type Versions } from "../domain/versions.ts";
@@ -30,6 +31,7 @@ interface Row extends Person {
   group_hidden: boolean;
   expires_at: Date | null;
   highlighted_at: Date | null;
+  decorations: Decoration[];
   drawn_by: string | null;
   drawn_by_name: string | null;
   mode: Mode | null;
@@ -69,6 +71,7 @@ const visibleComment = (db: Db, me: string) =>
 const select = (db: Db, me: string, where: unknown, tail: unknown) =>
   db<Row[]>`
     select p.id, p.kind, p.created_at, p.shared, p.expires_at, p.highlighted_at,
+      p.decorations,
       p.user_id, u.nickname, u.avatar_id, p.drawn_by, d.nickname as drawn_by_name,
       ${groupHidden(db)} as group_hidden,
       e.mode, coalesce(r.prompt_text, e.keyword) as keyword,
@@ -103,6 +106,7 @@ function view(row: Row, me: string, language: Language) {
     user: { user_id: row.user_id, nickname: row.nickname, avatar_id: row.avatar_id },
     drawn_by: row.drawn_by ? { user_id: row.drawn_by, nickname: row.drawn_by_name! } : null,
     image_url: `/api/v1/posts/${row.id}/image`,
+    decorations: row.decorations,
     created_at: row.created_at,
     mine,
     shared: row.shared,
@@ -263,6 +267,19 @@ export async function highlight(db: Db, me: string, id: string, on: unknown, now
     where id = ${id}`;
 }
 
+/** 스토리나 하이라이트에 붙인 것을 통째로 바꾼다. */
+export async function decorate(
+  db: Db,
+  me: string,
+  id: string,
+  decorations: Decoration[],
+  now: Date,
+) {
+  const { kind } = await requireMine(db, me, id, now);
+  if (kind !== "STORY") throw invalid(ERRORS.BAD_REQUEST);
+  await db`update posts set decorations = ${db.json(decorations as never)} where id = ${id}`;
+}
+
 export async function like(db: Db, me: string, id: string, on: boolean, now: Date) {
   await visible(db, me, id, now);
   if (on) {
@@ -315,7 +332,14 @@ async function keep(
   db: Db,
   store: DrawingStore,
   drawing: Drawing,
-  post: { id: string; user_id: string; kind: Kind; drawn_by?: string; expires_at?: Date },
+  post: {
+    id: string;
+    user_id: string;
+    kind: Kind;
+    drawn_by?: string;
+    expires_at?: Date;
+    decorations?: Decoration[];
+  },
   now: Date,
 ): Promise<boolean> {
   // 파일 이름은 서버가 정해, 남의 그림 ID를 알아도 그 파일을 덮어쓸 수 없다.
@@ -324,7 +348,14 @@ async function keep(
   if (taken) return false;
   await store.put(image_key, drawing.original);
   const added = await db`
-    insert into posts ${db({ ...post, image_key, created_at: now })}
+    insert into posts ${
+    db({
+      ...post,
+      decorations: db.json((post.decorations ?? []) as never),
+      image_key,
+      created_at: now,
+    })
+  }
     on conflict (id) do nothing returning id`;
   if (!added.length) await store.remove(image_key);
   return added.length > 0;
@@ -336,11 +367,13 @@ export async function addStory(
   me: string,
   id: string,
   drawing: Drawing,
+  decorations: Decoration[],
   now: Date,
 ) {
   await requireProfile(db, me);
   const expires_at = new Date(now.getTime() + STORY_HOURS * 3_600_000);
-  await keep(db, store, drawing, { id, user_id: me, kind: "STORY", expires_at }, now);
+  const story = { id, user_id: me, kind: "STORY" as const, expires_at, decorations };
+  await keep(db, store, drawing, story, now);
 }
 
 /** 친구를 그려 보낸다. 받은 친구만 볼 수 있다. */

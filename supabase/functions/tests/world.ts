@@ -47,6 +47,7 @@ export async function prepareDatabase(): Promise<Sql> {
       "20270101000000_social",
       "20270102000000_blocks",
       "20270102000100_reports",
+      "20270103000000_story_decorations",
     ]
   ) {
     const file = new URL(`../../migrations/${name}.sql`, import.meta.url);

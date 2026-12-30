@@ -4,6 +4,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { RevokeApple } from "./apple.ts";
 import { authenticate, type VerifyToken } from "./auth.ts";
 import type { Sql } from "./db.ts";
+import { readDecorations } from "./domain/decorations.ts";
 import { MAX_BYTES, processDrawing } from "./domain/drawing.ts";
 import { parseStrokes } from "./domain/games.ts";
 import { DomainError, invalid, notFound } from "./errors.ts";
@@ -78,6 +79,15 @@ async function uploadedFile(c: Context): Promise<Uint8Array> {
   const { file } = await c.req.parseBody().catch(() => ({ file: null }));
   if (!(file instanceof File)) throw invalid(ERRORS.FILE_REQUIRED);
   return new Uint8Array(await file.arrayBuffer());
+}
+
+/** 폼에 글자로 담아 보낸 JSON. */
+function parsed(value: unknown): unknown {
+  try {
+    return JSON.parse(String(value));
+  } catch {
+    throw invalid(ERRORS.BAD_REQUEST);
+  }
 }
 
 const png = (data: Uint8Array) =>
@@ -423,7 +433,10 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   v1.put("/stories/:post", async (c) => {
     const post = id(c, "post");
     const drawing = processDrawing(await uploadedFile(c));
-    await posts.addStory(sql, store, me(c), post, drawing, now());
+    // 꾸미지 않는 앱도 있다. 그림을 읽을 때 폼을 이미 읽어 두어 다시 읽어도 된다.
+    const { decorations } = await c.req.parseBody();
+    const added = decorations === undefined ? [] : readDecorations(parsed(decorations));
+    await posts.addStory(sql, store, me(c), post, drawing, added, now());
     return c.body(null, 204);
   });
   v1.put("/posts/:post/seen", async (c) => {
@@ -441,6 +454,11 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   v1.put("/posts/:post/share", async (c) => {
     await posts.share(sql, me(c), id(c, "post"), (await body(c)).on, now());
     return await postView(c);
+  });
+  v1.put("/posts/:post/decorations", async (c) => {
+    const decorations = readDecorations((await body(c)).decorations);
+    await posts.decorate(sql, me(c), id(c, "post"), decorations, now());
+    return c.body(null, 204);
   });
   v1.put("/posts/:post/highlight", async (c) => {
     await posts.highlight(sql, me(c), id(c, "post"), (await body(c)).on, now());

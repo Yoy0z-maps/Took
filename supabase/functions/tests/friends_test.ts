@@ -274,6 +274,62 @@ scenario("12월 31일에 올린 스토리는 새해에도 24시간을 채운 뒤
   eq(await clear(), 0);
 });
 
+scenario("스토리에 붙인 글자와 GIF는 올릴 때도 나중에도 바꿀 수 있다", async (w) => {
+  const [a, b] = [await w.user("가"), await w.user("나")];
+  await befriend(w, a, b);
+  const place = { x: 0.5, y: 0.25, size: 0.1, angle: -12.5 };
+  const text = { kind: "TEXT", ...place, text: "안녕 🎉", color: "#E4572E", fill: true };
+  const url = "https://static.klipy.com/ii/ab/1/2/x.gif?k=1";
+  const gif = { kind: "GIF", ...place, id: "hello-1", url, ratio: 1.5 };
+  const id = crypto.randomUUID();
+  const upload = (decorations: string) => {
+    const { form } = png();
+    form.set("decorations", decorations);
+    return { form };
+  };
+  await w.fails(422, a, "PUT", `/stories/${id}`, upload("아님"));
+  eq(w.files.size, 0);
+  await w.call(a, "PUT", `/stories/${id}`, {
+    ...upload(JSON.stringify([{ ...text, extra: 1 }, gif])),
+    expect: 204,
+  });
+  const seen = async (u: string) => (await w.call(u, "GET", `/posts/${id}`)).decorations;
+  eq(await seen(b), [text, gif]); // 모르는 값은 버린다
+
+  const path = `/posts/${id}/decorations`;
+  const send = (decorations: unknown) => ({ json: { decorations } });
+  await w.fails(404, b, "PUT", path, send([]));
+  for (
+    const wrong of [
+      "글자",
+      [null],
+      [{ ...text, kind: "VIDEO" }],
+      [{ ...text, text: " " }],
+      [{ ...text, text: "가".repeat(61) }],
+      [{ ...text, color: "red" }],
+      [{ ...text, x: 1.2 }],
+      [{ ...text, size: "0.1" }],
+      [{ ...gif, url: "https://example.com/x.gif" }],
+      [{ ...gif, url: "http://static.klipy.com/x.gif" }],
+      [{ ...gif, url: "https://static.klipy.com@example.com/x.gif" }],
+      Array(6).fill(gif),
+      Array(21).fill(text),
+    ]
+  ) await w.fails(422, a, "PUT", path, send(wrong));
+  eq(await seen(b), [text, gif]);
+
+  await w.call(a, "PUT", `/posts/${id}/highlight`, { json: { on: true }, expect: 204 });
+  hours(w, 24);
+  await w.call(a, "PUT", path, { ...send([text]), expect: 204 });
+  eq((await w.call(b, "GET", `/people/${a}`)).highlights[0].decorations, [text]);
+  await w.call(a, "PUT", path, { ...send([]), expect: 204 });
+  eq(await seen(b), []);
+
+  const portrait = crypto.randomUUID();
+  await w.call(b, "PUT", `/people/${a}/portraits/${portrait}`, png());
+  await w.fails(422, a, "PUT", `/posts/${portrait}/decorations`, send([text]));
+});
+
 scenario("친구가 그려 준 나는 나만 본다", async (w) => {
   const [a, b, c] = [await w.user("가"), await w.user("나"), await w.user("다")];
   await befriend(w, a, b);
