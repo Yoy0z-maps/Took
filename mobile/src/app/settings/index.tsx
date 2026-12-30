@@ -39,6 +39,7 @@ export default function Settings() {
         <Item label={t.app.language} value={t.app.languageName} onPress={phone} />
       </Section>
       <Section title={t.app.info}>
+        <Item label={t.titles.notices} onPress={() => router.push('/notices')} />
         <Item label={t.join.terms} onPress={openTerms} />
         <Item label={t.join.privacy} onPress={openPrivacy} />
         <Item label={t.app.version} value={Constants.expoConfig?.version} />

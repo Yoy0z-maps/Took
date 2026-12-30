@@ -4,7 +4,7 @@ import type { Stroke } from '@/drawing/strokes';
 import { language, t, timeZone } from '@/i18n';
 import type { WidgetResponse } from '@/widget/content';
 import type { GameFeedback, GameMode, GameView, PastGame, TodayGames } from './games';
-import type { Friends, PersonPage, Post, Posts, Relation } from './social';
+import type { Friends, Notice, PersonPage, Post, Posts, Relation } from './social';
 import { supabase, SUPABASE_URL } from './supabase';
 
 /** HINT와 DESCRIBE는 예전 릴레이의 기록에만 남아 있다. */
@@ -231,6 +231,10 @@ export const api = {
   },
   removePostComment: async (id: string) => {
     await send('DELETE', `/api/v1/post-comments/${id}`);
+  },
+  notices: () => json<Notice[]>('GET', '/notices'),
+  seeNotices: async () => {
+    await send('PUT', '/api/v1/notices/seen');
   },
   image: async (path: string) => (await send('GET', path)).bytes(),
 };

@@ -9,6 +9,7 @@ import type { DrawingStore } from "../storage.ts";
 import { eraseGameDrawing, eraseRelayWork } from "./erase.ts";
 import { friendCount, friendIds, relationOf } from "./friends.ts";
 import { requireProfile } from "./groups.ts";
+import { unreadNotices } from "./notices.ts";
 import type { Person } from "./viewing.ts";
 
 const MAX_COMMENT = 200;
@@ -170,6 +171,7 @@ export async function person(db: Db, me: string, owner: string, now: Date, langu
       ? {
         portraits: count.portraits,
         requests: count.requests,
+        unread_notices: await unreadNotices(db, me, now),
       }
       : null,
   };

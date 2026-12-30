@@ -20,6 +20,7 @@ export const en: Texts = {
   titles: {
     friends: 'Friends',
     post: 'Drawing',
+    notices: 'News',
     join: 'Join a group',
     nickname: 'Nickname',
     terms: 'Terms',
@@ -91,6 +92,7 @@ export const en: Texts = {
     info: 'About',
     version: 'App version',
     saveName: 'Change nickname',
+    noNotices: 'No news yet.',
   },
   login: {
     tagline: 'The drawing relay for friends',

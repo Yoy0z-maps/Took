@@ -21,6 +21,7 @@ const befriend = async (w: World, a: string, b: string) => {
 };
 const pageOf = (w: World, viewer: string, owner: string) =>
   w.call(viewer, "GET", `/people/${owner}/posts`);
+const hours = (w: World, n: number) => w.now = new Date(w.now.getTime() + n * 3_600_000);
 
 /** 셋이 끝낸 릴레이. 앞의 두 사람이 그렸고, 첫 사람은 그룹 밖의 친구가 있다. */
 async function finished(w: World) {
@@ -197,4 +198,25 @@ scenario("게임에서 그린 그림도 끝나면 올라가고 그룹에서 지�
   await w.call(users[0], "DELETE", `/posts/${post.id}?everywhere=1`, { expect: 204 });
   const { entries } = (await w.call(users[1], "GET", `/games/${game}`)).result;
   eq(entries.filter((e: { drawing_url: string }) => !e.drawing_url).length, 1);
+});
+
+scenario("공지는 보는 사람의 언어로 보이고, 새로 올라온 것만 센다", async (w) => {
+  const a = await w.user("가", "ja");
+  await sql`update profiles set created_at = ${w.now}`;
+  const add = (ko: string, at: number, en?: string) =>
+    sql`insert into notices (title, body, published_at) values (${sql.json({ ko, en: en ?? ko })},
+      ${sql.json({ ko })}, ${new Date(w.now.getTime() + at * 3_600_000)})`;
+  await add("예전", -1);
+  await add("새 소식", 1, "News");
+  await add("아직", 5);
+  hours(w, 2);
+  const unread = async () => (await w.call(a, "GET", `/people/${a}`)).mine.unread_notices;
+  eq(await unread(), 1);
+  const list = await w.call(a, "GET", "/notices");
+  eq(list.map((n: { title: string }) => n.title), ["News", "예전"]);
+  eq(list[0].body, "새 소식");
+  await w.call(a, "PUT", "/notices/seen", { expect: 204 });
+  eq(await unread(), 0);
+  hours(w, 4);
+  eq(await unread(), 1);
 });

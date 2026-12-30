@@ -77,6 +77,7 @@ function Navigation() {
         <Stack.Screen name="friends" options={{ title: t.titles.friends }} />
         <Stack.Screen name="people/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="posts/[id]" options={{ title: t.titles.post }} />
+        <Stack.Screen name="notices" options={{ title: t.titles.notices }} />
         <Stack.Screen name="settings/index" options={{ title: t.common.settings }} />
         <Stack.Screen name="settings/profile" options={{ title: t.titles.profile }} />
         <Stack.Screen name="settings/draw" options={{ title: t.titles.drawProfile }} />

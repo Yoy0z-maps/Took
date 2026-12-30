@@ -18,6 +18,7 @@ export const zhHans: Texts = {
   titles: {
     friends: '好友',
     post: '画',
+    notices: '公告',
     join: '加入小组',
     nickname: '昵称',
     terms: '同意条款',
@@ -89,6 +90,7 @@ export const zhHans: Texts = {
     info: '关于',
     version: '应用版本',
     saveName: '修改昵称',
+    noNotices: '还没有公告。',
   },
   login: {
     tagline: '和朋友一起玩的画画接力',

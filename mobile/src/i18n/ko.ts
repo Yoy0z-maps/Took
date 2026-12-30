@@ -17,6 +17,7 @@ export const ko = {
   titles: {
     friends: '친구',
     post: '그림',
+    notices: '공지',
     join: '그룹 참여하기',
     nickname: '닉네임',
     terms: '약관 동의',
@@ -88,6 +89,7 @@ export const ko = {
     info: '정보',
     version: '앱 버전',
     saveName: '닉네임 바꾸기',
+    noNotices: '아직 공지가 없어요.',
   },
   login: {
     tagline: '친구끼리 이어 그리는 릴레이',

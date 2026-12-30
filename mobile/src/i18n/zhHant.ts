@@ -19,6 +19,7 @@ export const zhHant: Texts = {
   titles: {
     friends: '好友',
     post: '畫',
+    notices: '公告',
     join: '加入群組',
     nickname: '暱稱',
     terms: '同意條款',
@@ -90,6 +91,7 @@ export const zhHant: Texts = {
     info: '關於',
     version: 'App 版本',
     saveName: '更改暱稱',
+    noNotices: '還沒有公告。',
   },
   login: {
     tagline: '跟朋友一起玩的畫畫接力',

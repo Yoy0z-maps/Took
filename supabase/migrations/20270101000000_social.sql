@@ -1,8 +1,9 @@
--- 친구, 마이 페이지의 그림, 스토리, 친구 그려주기.
+-- 친구, 마이 페이지의 그림, 스토리, 친구 그려주기, 공지.
 -- 기존 테이블에는 비어 있어도 되는 컬럼만 더하므로, 함수를 배포하기 전에 먼저 적용해도 그대로 돌아간다.
 
 alter table profiles
-  add column friend_code varchar(12) unique;              -- 친구가 되려고 알려 주는 코드. 처음 볼 때 만든다.
+  add column friend_code varchar(12) unique,              -- 친구가 되려고 알려 주는 코드. 처음 볼 때 만든다.
+  add column notices_seen_at timestamptz;
 
 -- 친구는 언제나 서로 친구다. 한 쌍에 한 줄만 두도록 작은 ID를 user_a에 둔다.
 create table friendships (
@@ -70,10 +71,18 @@ create table story_views (
 );
 create index on story_views (user_id);
 
+-- 운영자가 Studio에서 적는 공지. { "ko": "...", "en": "..." }처럼 언어마다 쓰고, 없는 언어는 영어나 한국어로 보인다.
+create table notices (
+  id uuid primary key default gen_random_uuid(),
+  title jsonb not null check (title ? 'ko'),
+  body jsonb not null check (body ? 'ko'),
+  published_at timestamptz not null default now()         -- 미래로 적으면 그때부터 보인다.
+);
+
 do $$
 declare t text;
 begin
-  foreach t in array array['friendships', 'posts', 'post_likes', 'post_comments', 'story_views']
+  foreach t in array array['friendships', 'posts', 'post_likes', 'post_comments', 'story_views', 'notices']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);

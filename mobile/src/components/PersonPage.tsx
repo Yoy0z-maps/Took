@@ -9,7 +9,7 @@ import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import type { PersonPage as Page } from '@/lib/social';
 import { useLoad } from '@/lib/useLoad';
-import { HAND, INK } from '@/theme';
+import { HAND, INK, RED } from '@/theme';
 
 const PAGE = 30;
 
@@ -35,7 +35,7 @@ export function PersonPage({ userId }: { userId: string }) {
   const open = mine || relation === 'FRIENDS';
   return (
     <Screen onRefresh={refresh} refreshing={refreshing}>
-      {mine ? <Tabs.Screen options={{ headerRight: () => <MyButtons /> }} /> : <Stack.Screen options={{ title: person.nickname }} />}
+      {mine ? <Tabs.Screen options={{ headerRight: () => <MyButtons unread={mine.unread_notices > 0} /> }} /> : <Stack.Screen options={{ title: person.nickname }} />}
       <Problem error={error} onRetry={reload} />
       <View style={styles.top}>
         <Pressable accessibilityRole="button" accessibilityLabel={t.home.changePhoto} disabled={!mine} onPress={() => router.push('/settings/profile')}>
@@ -61,18 +61,20 @@ export function PersonPage({ userId }: { userId: string }) {
   );
 }
 
-function MyButtons() {
+function MyButtons({ unread }: { unread: boolean }) {
   return (
     <View style={styles.buttons}>
+      <HeaderIcon icon="horn" label={t.titles.notices} dot={unread} onPress={() => router.push('/notices')} />
       <HeaderIcon icon="gear" label={t.common.settings} onPress={() => router.push('/settings')} />
     </View>
   );
 }
 
-function HeaderIcon({ icon, label, onPress }: { icon: keyof typeof DOODLES; label: string; onPress: () => void }) {
+function HeaderIcon({ icon, label, dot = false, onPress }: { icon: keyof typeof DOODLES; label: string; dot?: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={4} onPress={onPress} style={({ pressed }) => [styles.icon, pressed && { opacity: 0.6 }]}>
       <Doodle name={icon} size={28} />
+      {dot ? <View style={styles.dot} /> : null}
     </Pressable>
   );
 }
@@ -134,4 +136,5 @@ const styles = StyleSheet.create({
   link: { textDecorationLine: 'underline' },
   buttons: { flexDirection: 'row', gap: 6, paddingRight: 12 },
   icon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 4, right: 3, width: 9, height: 9, borderRadius: 5, backgroundColor: RED },
 });

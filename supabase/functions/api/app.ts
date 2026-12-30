@@ -22,6 +22,7 @@ import * as games from "./services/games.ts";
 import { setLike } from "./services/likes.ts";
 import * as gameViews from "./services/gameViews.ts";
 import * as groups from "./services/groups.ts";
+import * as notices from "./services/notices.ts";
 import * as posts from "./services/posts.ts";
 import { type AskLlm, generateWeek } from "./services/prompts.ts";
 import * as pushes from "./services/pushes.ts";
@@ -414,6 +415,12 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   });
   v1.delete("/post-comments/:comment", async (c) => {
     await posts.removeComment(sql, me(c), id(c, "comment"));
+    return c.body(null, 204);
+  });
+
+  v1.get("/notices", async (c) => c.json(await notices.listNotices(sql, c.get("language"), now())));
+  v1.put("/notices/seen", async (c) => {
+    await notices.seeNotices(sql, me(c), now());
     return c.body(null, 204);
   });
 

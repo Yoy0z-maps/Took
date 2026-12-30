@@ -18,6 +18,7 @@ export const ja: Texts = {
   titles: {
     friends: '友だち',
     post: '絵',
+    notices: 'お知らせ',
     join: 'グループに参加',
     nickname: 'ニックネーム',
     terms: '規約への同意',
@@ -89,6 +90,7 @@ export const ja: Texts = {
     info: '情報',
     version: 'アプリのバージョン',
     saveName: 'ニックネームを変える',
+    noNotices: 'お知らせはまだありません。',
   },
   login: {
     tagline: '友だちとつなぐお絵かきリレー',

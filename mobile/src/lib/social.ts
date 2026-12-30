@@ -40,13 +40,19 @@ export interface PersonPage extends Profile {
   post_count: number;
   highlights: Post[];
   /** 내 페이지에만 온다. */
-  mine: { portraits: number; requests: number } | null;
+  mine: { portraits: number; requests: number; unread_notices: number } | null;
 }
 export interface Friends {
   code: string;
   friends: Profile[];
   received: Profile[];
   sent: Profile[];
+}
+export interface Notice {
+  id: string;
+  title: string;
+  body: string;
+  published_at: string;
 }
 
 /** 어디에서 그렸는지. */
