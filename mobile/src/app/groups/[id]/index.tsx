@@ -10,7 +10,6 @@ import { api, type Group, type PastRound, type Round, type Step } from '@/lib/ap
 import { isToday, time } from '@/lib/time';
 import { useLoad } from '@/lib/useLoad';
 import { refreshWidget, showInWidget } from '@/lib/widgetSync';
-import { registerDevice, shouldAskForPush } from '@/push';
 import { CRAYON, HAND, INK } from '@/theme';
 
 export default function GroupScreen() {
@@ -129,7 +128,6 @@ export default function GroupScreen() {
         </Card>
       ) : null}
       {games ? <GamesToday groupId={id} games={games} /> : null}
-      <PushInvite />
       {history.length ? <Title>{t.group.past}</Title> : null}
       {history.map((past) => (
         <Row
@@ -183,28 +181,6 @@ function Today({ group, round, last }: { group: Group; round: Round | null; last
       <Title>{t.group.invite}</Title>
       <Body>{t.group.inviteHow}</Body>
       <Button label={t.group.seeCode} onPress={() => router.push({ pathname: '/groups/[id]/settings', params: { id: group.id } })} />
-    </Card>
-  );
-}
-
-/** 알림이 왜 필요한지 먼저 알려 주고, 누르면 운영체제의 권한 창을 띄운다. */
-function PushInvite() {
-  const [asking, setAsking] = useState(false);
-  useEffect(() => {
-    shouldAskForPush().then(setAsking);
-  }, []);
-  if (!asking) return null;
-  return (
-    <Card>
-      <Body>{t.group.askPush}</Body>
-      <Button
-        label={t.group.allowPush}
-        kind="plain"
-        onPress={() => {
-          setAsking(false);
-          registerDevice(true);
-        }}
-      />
     </Card>
   );
 }

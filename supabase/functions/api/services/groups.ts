@@ -144,7 +144,8 @@ export async function joinGroup(
   }
   await db`
     insert into group_members (group_id, user_id, joined_at) values (${group.id}, ${userId}, ${now})
-    on conflict (group_id, user_id) do update set joined_at = excluded.joined_at, left_at = null`;
+    on conflict (group_id, user_id) do update set
+      joined_at = excluded.joined_at, left_at = null, notify = true`;
   if (!group.next_open_at && !(await currentRound(db, group.id))) {
     await scheduleNext(db, group.id, now);
   }
@@ -162,6 +163,14 @@ export async function rotateCode(db: Db, userId: string, groupId: string) {
   const group = await lockGroup(db, groupId);
   await requireOwner(db, group, userId);
   await db`update groups set join_code = ${await unusedCode(db)} where id = ${groupId}`;
+}
+
+/** 이 그룹의 알림을 받을지 정한다. 본인 것만 바꾼다. */
+export async function setNotify(db: Db, userId: string, groupId: string, on: unknown) {
+  if (typeof on !== "boolean") throw invalid(ERRORS.BAD_REQUEST);
+  await requireMember(db, groupId, userId);
+  await db`
+    update group_members set notify = ${on} where group_id = ${groupId} and user_id = ${userId}`;
 }
 
 /** 스스로 나가거나(actor == target) 방장이 내보낸다. */

@@ -66,6 +66,31 @@ scenario("나간 멤버와 하루가 지난 알림은 보내지 않는다", asyn
   eq(await w.deliver(24 * 60), { ...count, skipped: 4 });
 });
 
+scenario("알림은 처음에 켜져 있고, 끈 그룹의 알림만 그 사람에게 보내지 않는다", async (w) => {
+  const { group, first, second } = await started(w);
+  const notify = async (u: string) => (await w.call(u, "GET", `/groups/${group}`)).notify;
+  eq(await notify(first), true);
+  eq(
+    (await w.call(first, "PUT", `/groups/${group}/notify`, { json: { on: false } })).notify,
+    false,
+  );
+  eq(await notify(second), true);
+  eq(await w.deliver(), { ...count, skipped: 1 });
+  await w.play(group, first);
+  eq(await w.deliver(), { ...count, sent: 1 }); // 다른 사람은 그대로 받는다
+  await w.call(first, "PUT", `/groups/${group}/notify`, { json: { on: true } });
+  await w.play(group, second);
+  eq(await w.deliver(), { ...count, sent: 2 });
+
+  const path = `/groups/${group}/notify`;
+  eq(await w.fails(422, first, "PUT", path, { json: { on: "no" } }), "VALIDATION_ERROR");
+  await w.fails(404, await w.user("남"), "PUT", path, { json: { on: false } });
+  await w.call(first, "PUT", path, { json: { on: false } });
+  await w.call(first, "DELETE", `/groups/${group}/members/${first}`, { expect: 204 });
+  const { join_code } = await w.call(second, "GET", `/groups/${group}`);
+  eq((await w.call(first, "POST", "/groups/join", { json: { code: join_code } })).notify, true);
+});
+
 scenario("Expo가 멈추면 간격을 늘려 다시 보내고, 계속 실패하면 그만둔다", async (w) => {
   await started(w);
   w.pushDown = true;

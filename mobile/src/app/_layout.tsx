@@ -11,12 +11,16 @@ import { onInvited } from '@/lib/invite';
 import { SessionProvider, useSession } from '@/lib/session';
 import { refreshWidget } from '@/lib/widgetSync';
 import { APP_NAME, FONTS, HAND, INK, LOGO, PAPER } from '@/theme';
-import { onNotificationOpened, onNotificationReceived, registerDevice } from '@/push';
+import { askForPush, onNotificationOpened, onNotificationReceived, registerDevice } from '@/push';
 
 function Navigation() {
   const { state, retry } = useSession();
   const { top } = useSafeAreaInsets();
   const ready = state === 'ready';
+
+  useEffect(() => {
+    askForPush();
+  }, []);
 
   useEffect(() => {
     if (!ready) return;

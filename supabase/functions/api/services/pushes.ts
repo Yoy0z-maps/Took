@@ -59,7 +59,8 @@ const claim = (sql: Sql, now: Date) =>
     select c.id, c.recipient_id, c.payload, c.attempts, g.name as group_name,
       c.created_at > ${new Date(now.getTime() - DAY)}
       and exists (select 1 from group_members m
-        where m.group_id = g.id and m.user_id = c.recipient_id and m.left_at is null)
+        where m.group_id = g.id and m.user_id = c.recipient_id and m.left_at is null
+          and m.notify)
       and (c.kind in ('ROUND_COMPLETED', 'GAMES_OPENED', 'GAME_CLOSED')
         or exists (select 1 from turns t
           where t.id = (c.payload->>'turn_id')::uuid and t.user_id = c.recipient_id
@@ -71,7 +72,7 @@ const claim = (sql: Sql, now: Date) =>
     from claimed c join groups g on g.id = (c.payload->>'group_id')::uuid
     order by c.id`;
 
-/** 쌓인 알림을 한 묶음 보낸다. 이미 끝난 차례, 나간 멤버, 하루가 지난 알림은 보내지 않는다. */
+/** 쌓인 알림을 한 묶음 보낸다. 이미 끝난 차례, 나간 멤버, 알림을 끈 그룹, 하루가 지난 알림은 보내지 않는다. */
 export async function sendPushes(sql: Sql, service: PushService, now: Date) {
   const items = await claim(sql, now);
   const wanted = items.filter((i) => i.wanted);

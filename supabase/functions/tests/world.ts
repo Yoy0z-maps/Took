@@ -42,6 +42,7 @@ export async function prepareDatabase(): Promise<Sql> {
       "20261230000300_account_deletion",
       "20261231000000_languages",
       "20261231000200_ai_consent_and_close_guess",
+      "20261231000300_group_notify",
     ]
   ) {
     const file = new URL(`../../migrations/${name}.sql`, import.meta.url);

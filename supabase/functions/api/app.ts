@@ -146,20 +146,25 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     const groupId = await sql.begin((tx) =>
       groups.createGroup(tx, c.get("userId"), name, zone, now())
     );
-    return c.json(await viewing.groupDetail(sql, groupId, now()), 201);
+    return c.json(await viewing.groupDetail(sql, c.get("userId"), groupId, now()), 201);
   });
   v1.post("/groups/join", async (c) => {
     const { code } = await body(c);
     const groupId = await sql.begin((tx) => groups.joinGroup(tx, c.get("userId"), code, now()));
-    return c.json(await viewing.groupDetail(sql, groupId, now()));
+    return c.json(await viewing.groupDetail(sql, c.get("userId"), groupId, now()));
   });
   v1.get("/groups/:group", async (c) => {
     await requireMember(sql, id(c, "group"), c.get("userId"));
-    return c.json(await viewing.groupDetail(sql, id(c, "group"), now()));
+    return c.json(await viewing.groupDetail(sql, c.get("userId"), id(c, "group"), now()));
   });
   v1.post("/groups/:group/join-code", async (c) => {
     await sql.begin((tx) => groups.rotateCode(tx, c.get("userId"), id(c, "group")));
-    return c.json(await viewing.groupDetail(sql, id(c, "group"), now()));
+    return c.json(await viewing.groupDetail(sql, c.get("userId"), id(c, "group"), now()));
+  });
+  v1.put("/groups/:group/notify", async (c) => {
+    const { on } = await body(c);
+    await groups.setNotify(sql, c.get("userId"), id(c, "group"), on);
+    return c.json(await viewing.groupDetail(sql, c.get("userId"), id(c, "group"), now()));
   });
   // 본인 ID면 탈퇴, 다른 멤버의 ID면 방장의 내보내기.
   v1.delete("/groups/:group/members/:member", async (c) => {

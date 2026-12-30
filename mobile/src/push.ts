@@ -13,24 +13,37 @@ Notifications.setNotificationHandler({
 });
 
 const KEY = 'push-token';
+const ASKED = 'push-asked';
 
-/** 아직 알림을 받을지 묻지 않았으면 true. */
-export async function shouldAskForPush(): Promise<boolean> {
-  return (await Notifications.getPermissionsAsync()).status === 'undetermined';
+let asked: Promise<void> | undefined;
+
+/** 앱을 처음 켤 때 한 번만 알림을 받을지 묻는다. 이미 답한 사람에게는 아무것도 띄우지 않는다. */
+export function askForPush(): Promise<void> {
+  asked ??= ask().catch((e) => console.warn('알림 권한을 묻지 못했습니다.', e));
+  return asked;
 }
 
-/** 이 기기를 내 푸시 기기로 등록한다. ask가 true면 필요할 때 권한을 묻는다. 허용하지 않았으면 아무것도 하지 않는다. */
-export async function registerDevice(ask = false): Promise<void> {
+async function ask() {
+  // Android는 채널이 있어야 권한 창을 띄운다.
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
       name: t.push.channel,
       importance: Notifications.AndroidImportance.HIGH,
     });
   }
-  const { granted } = ask
-    ? await Notifications.requestPermissionsAsync()
-    : await Notifications.getPermissionsAsync();
-  if (!granted) return;
+  // Android는 묻기 전에도 거절한 것으로 알려 주므로, 물어봤는지를 따로 적어 둔다.
+  if (localStorage.getItem(ASKED)) return;
+  const { granted, canAskAgain } = await Notifications.getPermissionsAsync();
+  if (!granted && canAskAgain) await Notifications.requestPermissionsAsync();
+  localStorage.setItem(ASKED, 'yes');
+}
+
+export const pushAllowed = async () => (await Notifications.getPermissionsAsync()).granted;
+
+/** 이 기기를 내 푸시 기기로 등록한다. 알림을 허용하지 않았으면 아무것도 하지 않는다. */
+export async function registerDevice(): Promise<void> {
+  await askForPush();
+  if (!(await pushAllowed())) return;
   try {
     const { data: token } = await Notifications.getExpoPushTokenAsync();
     await api.saveDevice(token);

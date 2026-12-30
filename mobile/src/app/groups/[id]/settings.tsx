@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Share } from 'react-native';
+import { Alert, AppState, Linking, Share } from 'react-native';
+import { Check } from '@/components/Agreements';
 import { PersonRow } from '@/components/Avatars';
 import { Button, Card, Loading, Note, Problem, Screen, TextButton, Title, useAction } from '@/components/ui';
 import { t } from '@/i18n';
@@ -9,12 +10,14 @@ import { api, type Profile } from '@/lib/api';
 import { inviteUrl } from '@/lib/invite';
 import { useSession } from '@/lib/session';
 import { useLoad } from '@/lib/useLoad';
+import { pushAllowed, registerDevice } from '@/push';
 
 export default function GroupSettings() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile } = useSession();
   const { data: group, error, reload } = useLoad(useCallback(() => api.group(id), [id]));
   const { busy, error: failed, run } = useAction();
+  const allowed = usePushAllowed();
 
   if (!group) {
     return error ? (
@@ -60,6 +63,23 @@ export default function GroupSettings() {
           />
         ) : null}
       </Card>
+      {group.notify === undefined ? null : (
+        <Card>
+          <Check
+            on={group.notify}
+            disabled={busy}
+            label={t.settings.notify}
+            onPress={() =>
+              run(async () => {
+                await api.saveNotify(id, !group.notify);
+                await reload();
+              })
+            }
+          />
+          <Note>{allowed ? t.settings.notifyWhat : t.settings.notifyBlocked}</Note>
+          {allowed ? null : <TextButton label={t.settings.openSettings} onPress={() => Linking.openSettings()} />}
+        </Card>
+      )}
       <Card>
         <Note>{t.settings.members(group.members.length)}</Note>
         {group.members.map((member, i) => (
@@ -82,6 +102,24 @@ export default function GroupSettings() {
       />
     </Screen>
   );
+}
+
+/** 휴대폰에서 알림을 허용했는지. 설정에서 켜고 돌아오면 바로 이 기기를 등록한다. */
+function usePushAllowed() {
+  const [allowed, setAllowed] = useState(true);
+  useEffect(() => {
+    let before = true;
+    const check = async () => {
+      const now = await pushAllowed();
+      if (now && !before) registerDevice();
+      before = now;
+      setAllowed(now);
+    };
+    check();
+    const subscription = AppState.addEventListener('change', (s) => s === 'active' && check());
+    return () => subscription.remove();
+  }, []);
+  return allowed;
 }
 
 /** 복사했다는 표시는 잠깐만 보여 준다. */
