@@ -5,7 +5,8 @@ import { Avatar } from '@/components/Avatars';
 import { Doodle, type DOODLES } from '@/components/sketch';
 import { Button, Card, Field, Note, Problem, TextButton, useAction } from '@/components/ui';
 import { t } from '@/i18n';
-import type { Comment } from '@/lib/api';
+import type { Comment, Report } from '@/lib/api';
+import { openReport } from '@/lib/safety';
 import { useSession } from '@/lib/session';
 import { time } from '@/lib/time';
 import { useLoad } from '@/lib/useLoad';
@@ -45,6 +46,8 @@ export interface CommentSource {
   load: () => Promise<Comment[]>;
   add: (id: string, text: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  /** 신고할 때 어떤 댓글인지. */
+  kind: Report['kind'];
 }
 
 interface CommentsProps {
@@ -115,6 +118,16 @@ export function Comments({ source, like, owner = false }: CommentsProps) {
                 <Text style={styles.name}>{`${comment.nickname}  ${time(comment.created_at)}`}</Text>
                 <Text style={styles.body}>{comment.body}</Text>
               </View>
+              {mine ? null : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t.safety.report}, ${comment.nickname}`}
+                  hitSlop={12}
+                  onPress={() => openReport(source.kind, comment.id, comment)}
+                >
+                  <Text style={styles.name}>{t.safety.report}</Text>
+                </Pressable>
+              )}
               {mine || owner ? (
                 <Pressable accessibilityRole="button" accessibilityLabel={mine ? t.comments.removeMine : t.comments.remove} hitSlop={12} onPress={() => remove(comment.id)}>
                   <Text style={styles.name}>{t.comments.remove}</Text>

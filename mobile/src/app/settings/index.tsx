@@ -33,6 +33,7 @@ export default function Settings() {
       <Section title={t.app.account}>
         <Item label={t.app.edit} value={profile?.nickname} onPress={() => router.push('/settings/profile')} />
         <Item label={t.titles.friends} onPress={() => router.push('/friends')} />
+        <Item label={t.safety.list} onPress={() => router.push('/settings/blocks')} />
       </Section>
       <Section title={t.app.phone}>
         <Item label={t.app.notifications} value={allowed ? t.app.on : t.app.off} onPress={phone} />

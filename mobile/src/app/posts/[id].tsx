@@ -8,6 +8,7 @@ import { SketchPage } from '@/components/sketch';
 import { Card, Drawing, Loading, Note, Problem, Screen, TextButton, Title, useAction } from '@/components/ui';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
+import { openReport } from '@/lib/safety';
 import { type Post, usePostComments } from '@/lib/social';
 import { time } from '@/lib/time';
 import { useLoad } from '@/lib/useLoad';
@@ -67,6 +68,7 @@ export default function PostScreen() {
         </>
       )}
       <Problem error={failed} />
+      {post.drawn_by || !post.mine ? <TextButton label={t.safety.report} onPress={() => openReport('POST', id, post.drawn_by ?? post.user)} /> : null}
       {post.mine ? <TextButton label={t.post.remove} disabled={busy} onPress={() => askRemove(post, remove)} /> : null}
     </Screen>
   );

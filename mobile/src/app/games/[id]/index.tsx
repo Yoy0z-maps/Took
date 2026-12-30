@@ -9,6 +9,7 @@ import { Body, Button, Card, Drawing, Loading, Note, Problem, Screen, TextButton
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import { howToPlay, type GameEntry, type GameFeedback, type GameResult, type GameView } from '@/lib/games';
+import { openReport } from '@/lib/safety';
 import { time } from '@/lib/time';
 import { useLoad } from '@/lib/useLoad';
 import { CRAYON, HAND, INK } from '@/theme';
@@ -49,7 +50,7 @@ export default function GameScreen() {
       </Card>
       <Problem error={failed ?? error} />
       {game.status === 'OPEN' ? <Playing game={game} busy={busy} onSkip={() => act(() => api.skipGame(id))} /> : null}
-      {game.ballot ? <Ballot game={game} ballot={game.ballot} busy={busy} onVote={(candidate) => act(() => api.voteGame(id, candidate))} onReport={send} /> : null}
+      {game.ballot ? <Ballot game={game} ballot={game.ballot} busy={busy} onVote={(candidate) => act(() => api.voteGame(id, candidate))} /> : null}
       {game.result ? <Result game={game} result={game.result} busy={busy} onSend={send} /> : null}
     </Screen>
   );
@@ -98,19 +99,13 @@ interface BallotProps {
   ballot: NonNullable<GameView['ballot']>;
   busy: boolean;
   onVote: (candidate: string) => void;
-  onReport: Send;
 }
 
-function Ballot({ game, ballot, busy, onVote, onReport }: BallotProps) {
+function Ballot({ game, ballot, busy, onVote }: BallotProps) {
   const [chosen, setChosen] = useState<string | null>(null);
   const width = (useWindowDimensions().width - 36 - 12) / 2;
   const canVote = game.me?.status === 'SUBMITTED' && !ballot.voted_for;
   const picked = ballot.voted_for ?? chosen;
-  const report = (candidate: string) =>
-    Alert.alert(t.game.askReport, t.game.reportMeans, [
-      { text: t.common.cancel, style: 'cancel' },
-      { text: t.game.reportYes, style: 'destructive', onPress: () => onReport('REPORT', candidate) },
-    ]);
   return (
     <>
       <View>
@@ -136,7 +131,7 @@ function Ballot({ game, ballot, busy, onVote, onReport }: BallotProps) {
                   <Text style={styles.number}>{candidate.mine ? t.game.myDrawing : t.game.number(i + 1)}</Text>
                 </SketchBox>
               </Pressable>
-              {candidate.mine ? null : <TextButton label={reported ? t.game.reported : t.game.report} disabled={busy || reported} onPress={() => report(candidate.id)} />}
+              {candidate.mine ? null : <TextButton label={reported ? t.game.reported : t.safety.report} disabled={busy || reported} onPress={() => openReport('GAME', candidate.id)} />}
             </View>
           );
         })}
@@ -224,13 +219,20 @@ function BattleResult(props: ResultProps) {
   );
 }
 
+/** 지우거나 가린 그림에는 신고할 것이 없다. */
+function ReportEntry({ entry }: { entry: GameEntry }) {
+  if (entry.mine || entry.hidden || !(entry.drawing_url || entry.strokes?.length)) return null;
+  return <TextButton label={t.safety.report} onPress={() => openReport('GAME', entry.id, entry)} />;
+}
+
 function BattleEntry({ entry }: { entry: GameEntry }) {
   const badges = [entry.winner && t.game.win, entry.friends_choice && t.game.friendsPick, entry.ai_pick && t.game.aiPick].filter(Boolean).join(' · ');
   return (
     <SketchPage style={styles.page}>
       <Body>{entry.mine ? t.game.me(entry.nickname) : entry.nickname}</Body>
-      {entry.drawing_url ? <Drawing path={entry.drawing_url} label={t.common.drawingBy(entry.nickname)} /> : <Note>{t.common.deletedDrawing}</Note>}
+      {entry.drawing_url ? <Drawing path={entry.drawing_url} label={t.common.drawingBy(entry.nickname)} /> : <Note>{entry.hidden ? t.safety.hidden : t.common.deletedDrawing}</Note>}
       <Note>{[badges, t.game.friendVotes(entry.human, entry.ai)].filter(Boolean).join(' · ')}</Note>
+      <ReportEntry entry={entry} />
     </SketchPage>
   );
 }
@@ -239,6 +241,7 @@ function ChallengeResult(props: ResultProps) {
   const { game, result } = props;
   const size = useWindowDimensions().width - 36;
   const { entries } = result;
+  const [page, setPage] = useState(0);
   if (!entries.length) return null;
   const upTo = (i: number) => entries.slice(0, i + 1).flatMap((e) => e.strokes ?? []);
   const pages = entries.map((entry, i) => ({
@@ -255,7 +258,8 @@ function ChallengeResult(props: ResultProps) {
       {pages.length > 1 ? (
         <>
           <Title>{t.game.howDrawn}</Title>
-          <Flipbook size={size} pages={pages} />
+          <Flipbook size={size} pages={pages} onTurn={setPage} />
+          {entries[page] ? <ReportEntry entry={entries[page]} /> : null}
         </>
       ) : null}
     </>
@@ -283,8 +287,9 @@ function LiarResult({ game, result, busy, onSend }: ResultProps) {
       {result.entries.map((entry) => (
         <SketchPage key={entry.id} style={styles.page}>
           <Body>{`${entry.mine ? t.game.me(entry.nickname) : entry.nickname}${entry.role === 'LIAR' ? ` · ${t.game.liar}` : ''}`}</Body>
-          {entry.drawing_url ? <Drawing path={entry.drawing_url} label={t.common.drawingBy(entry.nickname)} /> : <Note>{t.common.deletedDrawing}</Note>}
+          {entry.drawing_url ? <Drawing path={entry.drawing_url} label={t.common.drawingBy(entry.nickname)} /> : <Note>{entry.hidden ? t.safety.hidden : t.common.deletedDrawing}</Note>}
           <Note>{t.game.suspected(entry.human)}</Note>
+          <ReportEntry entry={entry} />
         </SketchPage>
       ))}
       {game.status === 'COMPLETED' && game.me ? (

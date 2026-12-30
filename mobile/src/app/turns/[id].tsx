@@ -2,11 +2,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SketchPage } from '@/components/sketch';
-import { Body, Button, Card, Drawing, Field, Loading, Note, Problem, Screen, Title, useAction } from '@/components/ui';
+import { Body, Button, Card, Drawing, Field, Loading, Note, Problem, Screen, TextButton, Title, useAction } from '@/components/ui';
 import { DrawingPad } from '@/drawing/DrawingPad';
 import { renderPng, type Stroke } from '@/drawing/strokes';
 import { t } from '@/i18n';
 import { api, type Submitted, type TurnInput } from '@/lib/api';
+import { openReport } from '@/lib/safety';
 import { refreshWidget } from '@/lib/widgetSync';
 
 interface Draft {
@@ -116,6 +117,7 @@ export default function TurnScreen() {
       <Problem error={submit.error} />
       <Button label={submit.busy ? t.turn.sending : t.turn.send} disabled={submit.busy || empty} onPress={send} />
       <Note>{t.turn.final}</Note>
+      {input.drawing_id ? <TextButton label={t.safety.previous} onPress={() => openReport('TURN', input.drawing_id!)} /> : null}
     </Screen>
   );
 }

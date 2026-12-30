@@ -8,6 +8,7 @@ import { Highlights } from '@/components/Stories';
 import { Button, Card, Loading, Note, Problem, Row, Screen, TextButton, Title, useAction } from '@/components/ui';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
+import { askBlock, openReport } from '@/lib/safety';
 import type { PersonPage as Page } from '@/lib/social';
 import { useLoad } from '@/lib/useLoad';
 import { HAND, INK, RED } from '@/theme';
@@ -60,6 +61,7 @@ export function PersonPage({ userId }: { userId: string }) {
       <PostGrid posts={drawings.posts} />
       {drawings.more ? <TextButton label={t.feed.more} onPress={() => setLimit(limit + PAGE)} /> : null}
       {relation === 'FRIENDS' ? <Unfriend person={person} reload={reload} /> : null}
+      {mine ? null : <Safety person={person} reload={reload} />}
     </Screen>
   );
 }
@@ -92,6 +94,16 @@ function Friendship({ person, reload }: { person: Page; reload: () => Promise<vo
     });
   if (relation === 'FRIENDS') {
     return <Button label={t.people.draw(nickname)} onPress={() => router.push({ pathname: '/people/[id]/draw', params: { id, name: nickname } })} />;
+  }
+  if (relation === 'BLOCKED') {
+    return (
+      <Card>
+        <Note>{t.safety.blocked}</Note>
+        <Note>{t.safety.unblockNote}</Note>
+        <Problem error={error} />
+        <Button label={t.safety.unblock} kind="plain" disabled={busy} onPress={act(api.unblock)} />
+      </Card>
+    );
   }
   return (
     <Card>
@@ -130,6 +142,25 @@ function Unfriend({ person, reload }: { person: Page; reload: () => Promise<void
           ])
         }
       />
+    </>
+  );
+}
+
+/** 신고와 차단. */
+function Safety({ person, reload }: { person: Page; reload: () => Promise<void> }) {
+  const { busy, error, run } = useAction();
+  const block = () =>
+    askBlock(person.nickname, () =>
+      run(async () => {
+        await api.block(person.user_id);
+        await reload();
+      }),
+    );
+  return (
+    <>
+      <Problem error={error} />
+      {person.relation === 'BLOCKED' ? null : <TextButton label={t.safety.block} disabled={busy} onPress={block} />}
+      <TextButton label={t.safety.report} onPress={() => openReport('PERSON', person.user_id, person.relation === 'BLOCKED' ? undefined : person)} />
     </>
   );
 }

@@ -45,6 +45,8 @@ export interface GameEntry extends Profile {
   role: 'ARTIST' | 'CITIZEN' | 'LIAR';
   drawing_url: string | null;
   strokes: Stroke[] | null;
+  /** 내가 신고하거나 차단해서 가렸다. */
+  hidden?: boolean;
   mine: boolean;
   human: number;
   ai: number;

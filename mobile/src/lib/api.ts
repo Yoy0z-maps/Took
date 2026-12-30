@@ -70,6 +70,8 @@ export interface TurnInput {
   kind: 'PROMPT' | 'TEXT' | 'DRAWING';
   text: string | null;
   drawing_url: string | null;
+  /** 신고할 때 쓰는 앞 그림의 ID. 예전 서버는 주지 않는다. */
+  drawing_id?: string | null;
 }
 export interface Submitted {
   round_id: string;
@@ -90,11 +92,27 @@ export interface Comment extends Profile {
   body: string;
   created_at: string;
 }
+/** 무엇을 신고하는가. TURN: 릴레이의 그림이나 글 / GAME: 게임의 그림 / PERSON: 닉네임과 프로필 사진 */
+export interface Report {
+  kind: 'POST' | 'POST_COMMENT' | 'COMMENT' | 'TURN' | 'GAME' | 'PERSON';
+  target_id: string;
+  reason: 'SEXUAL' | 'VIOLENCE' | 'ABUSE' | 'SPAM' | 'OTHER';
+  note: string;
+}
 export interface Result extends Omit<PastRound, 'comment_count'> {
   /** 예전 서버는 좋아요를 주지 않는다. */
   like_count?: number;
   liked?: boolean;
-  steps: { nickname: string; role: Role; text: string | null; drawing_url: string | null }[];
+  steps: {
+    nickname: string;
+    role: Role;
+    text: string | null;
+    drawing_url: string | null;
+    /** 예전 서버는 아래 셋을 주지 않는다. */
+    turn_id?: string;
+    user_id?: string;
+    reportable?: boolean;
+  }[];
 }
 
 export class ApiError extends Error {
@@ -218,6 +236,16 @@ export const api = {
   /** 친구를 끊거나 요청을 거절하거나 거둔다. */
   unfriend: async (id: string) => {
     await send('DELETE', `/api/v1/friends/${id}`);
+  },
+  report: async (report: Report) => {
+    await send('POST', '/api/v1/reports', report);
+  },
+  blocks: () => json<Profile[]>('GET', '/blocks'),
+  block: async (id: string) => {
+    await send('PUT', `/api/v1/blocks/${id}`);
+  },
+  unblock: async (id: string) => {
+    await send('DELETE', `/api/v1/blocks/${id}`);
   },
   feed: (limit: number) => json<Posts>('GET', `/feed?limit=${limit}`),
   person: (id: string) => json<PersonPage>('GET', `/people/${id}`),

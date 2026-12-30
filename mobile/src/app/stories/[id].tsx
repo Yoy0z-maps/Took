@@ -7,6 +7,7 @@ import { SketchPage } from '@/components/sketch';
 import { Body, Button, Drawing, Loading, Note, Problem, Screen, TextButton, useAction } from '@/components/ui';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
+import { openReport } from '@/lib/safety';
 import { type Post, usePostComments } from '@/lib/social';
 import { useLoad } from '@/lib/useLoad';
 import { INK } from '@/theme';
@@ -120,7 +121,9 @@ function Story({ story, reload }: { story: Post; reload: () => Promise<void> }) 
           disabled={busy}
           onPress={() => ask(t.stories.askRemove, t.post.removeMeans, t.comments.remove, () => api.removePost(story.id))}
         />
-      ) : null}
+      ) : (
+        <TextButton label={t.safety.report} onPress={() => openReport('POST', story.id, story.user)} />
+      )}
     </>
   );
 }

@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Comments, Reaction, type CommentSource } from '@/components/Comments';
 import { Flipbook } from '@/components/Flipbook';
-import { Body, Drawing, Note, Problem, Title, useAction } from '@/components/ui';
+import { Body, Drawing, Note, Problem, TextButton, Title, useAction } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, type Result } from '@/lib/api';
+import { openReport } from '@/lib/safety';
 import { CRAYON, HAND, INK } from '@/theme';
 
 const Words = ({ children }: { children: string | null }) => <Text style={styles.words}>{children}</Text>;
@@ -13,8 +14,11 @@ const Words = ({ children }: { children: string | null }) => <Text style={styles
 export function RelayResult({ result, onChange }: { result: Result; onChange: () => Promise<void> }) {
   const size = useWindowDimensions().width - 36;
   const id = result.round_id;
+  const [page, setPage] = useState(0);
+  // 첫 장은 제시어다.
+  const step = result.steps[page - 1];
   const source = useMemo<CommentSource>(
-    () => ({ load: () => api.comments(id), add: (comment, text) => api.addComment(id, comment, text), remove: api.removeComment }),
+    () => ({ load: () => api.comments(id), add: (comment, text) => api.addComment(id, comment, text), remove: api.removeComment, kind: 'COMMENT' }),
     [id],
   );
   const pages = [
@@ -42,7 +46,10 @@ export function RelayResult({ result, onChange }: { result: Result; onChange: ()
   ];
   return (
     <>
-      <Flipbook size={size} pages={pages} />
+      <Flipbook size={size} pages={pages} onTurn={setPage} />
+      {step?.reportable ? (
+        <TextButton label={t.safety.page} onPress={() => openReport('TURN', step.turn_id!, { user_id: step.user_id!, nickname: step.nickname })} />
+      ) : null}
       <Comments source={source} like={result.like_count === undefined ? null : <Like result={result} onChange={onChange} />} />
     </>
   );

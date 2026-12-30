@@ -39,8 +39,8 @@ export interface PersonStories {
   seen: boolean;
   stories: Post[];
 }
-/** SENT: 내가 보낸 요청 / RECEIVED: 내가 받은 요청 */
-export type Relation = 'ME' | 'FRIENDS' | 'SENT' | 'RECEIVED' | 'NONE';
+/** SENT: 내가 보낸 요청 / RECEIVED: 내가 받은 요청 / BLOCKED: 내가 차단한 사람 */
+export type Relation = 'ME' | 'FRIENDS' | 'SENT' | 'RECEIVED' | 'BLOCKED' | 'NONE';
 export interface PersonPage extends Profile {
   relation: Relation;
   friend_count: number;
@@ -71,6 +71,7 @@ export const usePostComments = (id: string) =>
       load: () => api.postComments(id),
       add: (comment, text) => api.addPostComment(id, comment, text),
       remove: api.removePostComment,
+      kind: 'POST_COMMENT',
     }),
     [id],
   );

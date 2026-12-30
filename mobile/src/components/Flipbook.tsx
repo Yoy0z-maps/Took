@@ -24,10 +24,12 @@ const EASE = Easing.inOut(Easing.quad);
 interface Props {
   size: number;
   pages: { label: string; content: ReactNode }[];
+  /** 다른 장으로 넘어갔을 때. */
+  onTurn?: (page: number) => void;
 }
 
 /** 왼쪽 스프링을 축으로 한 장씩 넘기는 스케치북. 옆으로 밀면 종이가 손가락을 따라오고, 누르면 다음 장으로 넘어간다. */
-export function Flipbook({ size, pages }: Props) {
+export function Flipbook({ size, pages, onTurn }: Props) {
   const [index, setIndex] = useState(0);
   // 한 번이라도 넘겨 본 사람에게는 넘기는 방법을 더 알려 주지 않는다.
   const [learned, setLearned] = useState(false);
@@ -47,6 +49,7 @@ export function Flipbook({ size, pages }: Props) {
     const page = Math.min(last, Math.max(0, to));
     if (page !== index) setLearned(true);
     setIndex(page);
+    onTurn?.(page);
     turned.value = withTiming(page, { duration, easing: duration < 650 ? Easing.out(Easing.quad) : EASE });
   };
 
