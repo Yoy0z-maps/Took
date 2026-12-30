@@ -74,8 +74,13 @@ export const en: Texts = {
     unfriendMeans: "You won't see each other's drawings or stories anymore.",
     empty: 'No drawings yet.',
     myEmpty: 'When a relay or game ends, your drawings are collected here.',
+    draw: (name) => `Draw ${name}`,
+    drawNote: (name) => `Only ${name} can see it. Once it's sent, you can't see it either.`,
+    sent: 'Your drawing is on its way!',
+    portraits: 'Me, drawn by friends',
     portraitsNote: 'Only you can see these.',
     portraitBy: (name) => `Drawn by ${name}`,
+    portraitsEmpty: 'When a friend draws you, it shows up here.',
   },
   friends: {
     code: 'My friend code',

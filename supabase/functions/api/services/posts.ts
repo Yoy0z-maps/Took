@@ -8,7 +8,7 @@ import { conflict, invalid, notFound } from "../errors.ts";
 import { ERRORS, fill, type Language } from "../i18n.ts";
 import type { DrawingStore } from "../storage.ts";
 import { eraseGameDrawing, eraseRelayWork } from "./erase.ts";
-import { friendCount, friendIds, relationOf } from "./friends.ts";
+import { friendCount, friendIds, relationOf, requireFriend, tellPerson } from "./friends.ts";
 import { requireProfile } from "./groups.ts";
 import { unreadNotices } from "./notices.ts";
 import type { Person } from "./viewing.ts";
@@ -139,6 +139,17 @@ export const postsOf = (
     me,
     language,
     db`p.user_id = ${owner} and p.kind in ('RELAY', 'GAME') and ${visibleTo(db, me, now)}`,
+    db`p.created_at desc, p.id`,
+    limit,
+  );
+
+/** 친구가 그려 준 나. 나만 본다. */
+export const portraits = (db: Db, me: string, now: Date, language: Language, limit: number) =>
+  page(
+    db,
+    me,
+    language,
+    db`p.user_id = ${me} and p.kind = 'PORTRAIT' and ${visibleTo(db, me, now)}`,
     db`p.created_at desc, p.id`,
     limit,
   );
@@ -300,6 +311,27 @@ export async function addStory(
   await requireProfile(db, me);
   const expires_at = new Date(now.getTime() + STORY_HOURS * 3_600_000);
   await keep(db, store, drawing, { id, user_id: me, kind: "STORY", expires_at }, now);
+}
+
+/** 친구를 그려 보낸다. 받은 친구만 볼 수 있다. */
+export async function addPortrait(
+  db: Db,
+  store: DrawingStore,
+  me: string,
+  friend: string,
+  id: string,
+  drawing: Drawing,
+  now: Date,
+) {
+  await requireFriend(db, me, friend);
+  const added = await keep(
+    db,
+    store,
+    drawing,
+    { id, user_id: friend, kind: "PORTRAIT", drawn_by: me },
+    now,
+  );
+  if (added) await tellPerson(db, me, friend, "PORTRAIT", id, now);
 }
 
 export async function markSeen(db: Db, me: string, id: string, now: Date) {

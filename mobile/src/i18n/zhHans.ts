@@ -72,8 +72,13 @@ export const zhHans: Texts = {
     unfriendMeans: '你们将看不到彼此的画和快拍。',
     empty: '还没有画。',
     myEmpty: '接力或游戏结束后，你画的画会收集在这里。',
+    draw: (name) => `画一画${name}`,
+    drawNote: (name) => `只有${name}能看到。送出后你自己也看不到了。`,
+    sent: '画已经送出啦！',
+    portraits: '朋友画的我',
     portraitsNote: '只有你能看到。',
     portraitBy: (name) => `${name}画的`,
+    portraitsEmpty: '朋友画了你，就会收集在这里。',
   },
   friends: {
     code: '我的好友码',

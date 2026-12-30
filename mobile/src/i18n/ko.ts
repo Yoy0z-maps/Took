@@ -71,8 +71,13 @@ export const ko = {
     unfriendMeans: '서로의 그림과 스토리를 볼 수 없게 돼요.',
     empty: '아직 그린 그림이 없어요.',
     myEmpty: '릴레이나 게임이 끝나면 내가 그린 그림이 여기에 모여요.',
+    draw: (name: string) => `${name}님 그려 주기`,
+    drawNote: (name: string) => `${name}님만 볼 수 있어요. 보내고 나면 나도 볼 수 없어요.`,
+    sent: '그려 줬어요!',
+    portraits: '친구가 그려 준 나',
     portraitsNote: '나만 볼 수 있어요.',
     portraitBy: (name: string) => `${name}님이 그려 줬어요`,
+    portraitsEmpty: '친구가 나를 그려 주면 여기에 모여요.',
   },
   friends: {
     code: '내 친구 코드',

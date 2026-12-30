@@ -379,10 +379,20 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
       ),
   );
   v1.get(
+    "/me/portraits",
+    async (c) => c.json(await posts.portraits(sql, me(c), now(), c.get("language"), limit(c))),
+  );
+  // 그림의 ID는 앱이 만들어 보낸다. 다시 보내도 하나만 남는다.
+  v1.put("/people/:user/portraits/:post", async (c) => {
+    const [friend, post] = [id(c, "user"), id(c, "post")];
+    const drawing = processDrawing(await uploadedFile(c));
+    await posts.addPortrait(sql, store, me(c), friend, post, drawing, now());
+    return c.body(null, 204);
+  });
+  v1.get(
     "/stories",
     async (c) => c.json(await posts.stories(sql, me(c), now(), c.get("language"))),
   );
-  // 그림의 ID는 앱이 만들어 보낸다. 다시 보내도 하나만 남는다.
   v1.put("/stories/:post", async (c) => {
     const post = id(c, "post");
     const drawing = processDrawing(await uploadedFile(c));

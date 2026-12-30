@@ -261,6 +261,66 @@ scenario("12월 31일에 올린 스토리는 새해에도 24시간을 채운 뒤
   eq(await clear(), 0);
 });
 
+scenario("친구가 그려 준 나는 나만 본다", async (w) => {
+  const [a, b, c] = [await w.user("가"), await w.user("나"), await w.user("다")];
+  await befriend(w, a, b);
+  await befriend(w, b, c);
+  const id = crypto.randomUUID();
+  await w.fails(404, c, "PUT", `/people/${a}/portraits/${id}`, { form: png().form });
+  await w.call(a, "PUT", `/people/${b}/portraits/${id}`, png());
+  await w.call(a, "PUT", `/people/${b}/portraits/${id}`, png());
+  const { posts } = await w.call(b, "GET", "/me/portraits");
+  eq(posts.map((p: { drawn_by: unknown }) => p.drawn_by), [{ user_id: a, nickname: "가" }]);
+  eq((await w.call(b, "GET", `/people/${b}`)).mine.portraits, 1);
+  eq((await w.pushes("PORTRAIT")).length, 1);
+  for (const u of [a, c]) {
+    await w.fails(404, u, "GET", `/posts/${id}`);
+    await w.fails(404, u, "GET", `/posts/${id}/image`);
+    eq((await pageOf(w, u, b)).posts, []);
+    eq((await w.call(u, "GET", `/people/${b}`)).mine, null);
+  }
+  await w.fails(404, a, "DELETE", `/posts/${id}`);
+  await w.call(b, "DELETE", `/posts/${id}`, { expect: 204 });
+  eq(w.files.size, 0);
+});
+
+scenario("계정을 지우면 친구, 그림, 스토리, 그려 준 그림, 댓글이 모두 지워진다", async (w) => {
+  const { order: [a, b], friend, post } = await finished(w);
+  await befriend(w, a, b);
+  await story(w, a);
+  await w.call(a, "PUT", `/people/${friend}/portraits/${crypto.randomUUID()}`, png());
+  await w.call(friend, "PUT", `/people/${a}/portraits/${crypto.randomUUID()}`, png());
+  const [other] = (await pageOf(w, a, b)).posts;
+  await w.call(a, "PUT", `/posts/${other.id}/like`);
+  const comment = `/posts/${other.id}/comments/${crypto.randomUUID()}`;
+  await w.call(a, "PUT", comment, { json: { text: "안녕" }, expect: 204 });
+  await w.call(friend, "PUT", `/posts/${post.id}/like`);
+
+  await w.call(a, "POST", "/me/delete", { json: {} });
+  await w.fails(404, friend, "GET", `/people/${a}`);
+  await w.fails(404, friend, "GET", `/posts/${post.id}`);
+  eq((await w.call(friend, "GET", "/friends")).friends, []);
+  eq((await w.call(friend, "GET", "/me/portraits")).posts, []);
+  const left = await w.call(b, "GET", `/posts/${other.id}`);
+  eq([left.likes, left.comment_count], [0, 0]);
+  eq((await sql`select 1 from posts where ${a} in (user_id, drawn_by)`).length, 0);
+  eq((await sql`select 1 from notification_outbox where payload->>'sender_id' = ${a}`).length, 0);
+  eq(w.files.size, 2); // b의 릴레이 그림과 흐린 그림
+});
+
+scenario("더 볼 것이 있으면 알려 준다", async (w) => {
+  const a = await w.user("가");
+  const b = await w.user("나");
+  await befriend(w, a, b);
+  for (let i = 0; i < 3; i++) {
+    await w.call(b, "PUT", `/people/${a}/portraits/${crypto.randomUUID()}`, png());
+  }
+  const get = (limit: number | string) => w.call(a, "GET", `/me/portraits?limit=${limit}`);
+  eq([(await get(2)).posts.length, (await get(2)).more], [2, true]);
+  eq([(await get(3)).posts.length, (await get(3)).more], [3, false]);
+  eq((await get("abc")).posts.length, 3);
+});
+
 scenario("공지는 보는 사람의 언어로 보이고, 새로 올라온 것만 센다", async (w) => {
   const a = await w.user("가", "ja");
   await sql`update profiles set created_at = ${w.now}`;

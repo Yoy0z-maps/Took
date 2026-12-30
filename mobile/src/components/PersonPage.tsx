@@ -53,8 +53,9 @@ export function PersonPage({ userId }: { userId: string }) {
         </View>
       </View>
       {mine?.requests ? <Row title={t.friends.received} detail={t.friends.receivedCount(mine.requests)} onPress={() => router.push('/friends')} /> : null}
-      {open ? null : <Friendship person={person} reload={reload} />}
+      {mine ? null : <Friendship person={person} reload={reload} />}
       <Highlights userId={userId} posts={person.highlights} />
+      {mine ? <Row title={t.people.portraits} detail={mine.portraits ? t.people.drawings(mine.portraits) : t.people.portraitsNote} onPress={() => router.push('/portraits')} /> : null}
       {open && !drawings.posts.length ? <Note>{mine ? t.people.myEmpty : t.people.empty}</Note> : null}
       <PostGrid posts={drawings.posts} />
       {drawings.more ? <TextButton label={t.feed.more} onPress={() => setLimit(limit + PAGE)} /> : null}
@@ -89,6 +90,9 @@ function Friendship({ person, reload }: { person: Page; reload: () => Promise<vo
       await work(id);
       await reload();
     });
+  if (relation === 'FRIENDS') {
+    return <Button label={t.people.draw(nickname)} onPress={() => router.push({ pathname: '/people/[id]/draw', params: { id, name: nickname } })} />;
+  }
   return (
     <Card>
       <Note>{relation === 'RECEIVED' ? t.people.wants(nickname) : t.people.onlyFriends}</Note>

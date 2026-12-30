@@ -219,8 +219,12 @@ export const api = {
   feed: (limit: number) => json<Posts>('GET', `/feed?limit=${limit}`),
   person: (id: string) => json<PersonPage>('GET', `/people/${id}`),
   postsOf: (id: string, limit: number) => json<Posts>('GET', `/people/${id}/posts?limit=${limit}`),
-  stories: () => json<PersonStories[]>('GET', '/stories'),
+  portraits: (limit: number) => json<Posts>('GET', `/me/portraits?limit=${limit}`),
   // 그림의 ID는 앱이 만든다. 다시 보내도 하나만 남는다.
+  addPortrait: async (friend: string, id: string, png: Uint8Array) => {
+    await send('PUT', `/api/v1/people/${friend}/portraits/${id}`, pngForm(`portrait-${id}`, png));
+  },
+  stories: () => json<PersonStories[]>('GET', '/stories'),
   addStory: async (id: string, png: Uint8Array) => {
     await send('PUT', `/api/v1/stories/${id}`, pngForm(`story-${id}`, png));
   },

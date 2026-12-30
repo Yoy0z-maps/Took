@@ -72,8 +72,13 @@ export const ja: Texts = {
     unfriendMeans: 'お互いの絵とストーリーが見られなくなります。',
     empty: 'まだ絵がありません。',
     myEmpty: 'リレーやゲームが終わると、自分の絵がここに集まります。',
+    draw: (name) => `${name}さんを描く`,
+    drawNote: (name) => `見られるのは${name}さんだけです。送ったあとは自分も見られません。`,
+    sent: '絵を送りました！',
+    portraits: '友だちが描いてくれた自分',
     portraitsNote: '自分だけが見られます。',
     portraitBy: (name) => `${name}さんが描いてくれました`,
+    portraitsEmpty: '友だちが自分を描いてくれると、ここに集まります。',
   },
   friends: {
     code: '自分の友だちコード',

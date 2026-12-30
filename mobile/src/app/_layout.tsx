@@ -30,6 +30,7 @@ function Navigation() {
       const [, page, id] = url.match(/^took:\/\/(\w+)(?:\/([0-9a-f-]+))?/) ?? [];
       if (page === 'groups' && id) router.navigate({ pathname: '/groups/[id]', params: { id } });
       if (page === 'people' && id) router.navigate({ pathname: '/people/[id]', params: { id } });
+      if (page === 'portraits') router.navigate('/portraits');
     });
     const stopInviting = onInvited((code) => router.navigate({ pathname: '/join', params: { code } }));
     const subscription = AppState.addEventListener('change', (s) => s === 'active' && refreshWidget());
@@ -76,7 +77,9 @@ function Navigation() {
         <Stack.Screen name="join" options={{ title: t.titles.join }} />
         <Stack.Screen name="friends" options={{ title: t.titles.friends }} />
         <Stack.Screen name="people/[id]/index" options={{ title: '' }} />
+        <Stack.Screen name="people/[id]/draw" options={{ title: '', gestureEnabled: false }} />
         <Stack.Screen name="posts/[id]" options={{ title: t.titles.post }} />
+        <Stack.Screen name="portraits" options={{ title: t.people.portraits }} />
         <Stack.Screen name="stories/[id]" options={{ title: '' }} />
         <Stack.Screen name="stories/new" options={{ title: t.stories.draw, gestureEnabled: false }} />
         <Stack.Screen name="notices" options={{ title: t.titles.notices }} />

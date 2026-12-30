@@ -73,8 +73,13 @@ export const zhHant: Texts = {
     unfriendMeans: '你們會看不到彼此的畫和限時動態。',
     empty: '還沒有畫。',
     myEmpty: '接力或遊戲結束後，你畫的畫會收集在這裡。',
+    draw: (name) => `幫${name}畫一張`,
+    drawNote: (name) => `只有${name}看得到。送出後連你自己也看不到喔。`,
+    sent: '畫已經送出囉！',
+    portraits: '朋友畫的我',
     portraitsNote: '只有你看得到。',
     portraitBy: (name) => `${name}畫的`,
+    portraitsEmpty: '朋友畫了你，就會收集在這裡。',
   },
   friends: {
     code: '我的好友碼',
