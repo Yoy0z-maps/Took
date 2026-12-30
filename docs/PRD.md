@@ -497,7 +497,7 @@ erDiagram
 
 함수 `publish_prompts()`는 승인된 제시어에 순번을 붙여 배포하고, 뷰 `prompt_stock`은 남은 일수를 보여준다. 둘 다 관리자만 쓸 수 있다.
 
-앞으로 추가할 테이블: reports(신고), blocks(차단).
+신고(reports)와 차단(blocks)의 규칙은 [SOCIAL.md](SOCIAL.md)에 있다.
 
 - UUID ID와 UTC timestamptz를 쓴다. 제시어만 순번이 필요하므로 정수를 쓴다.
 - 모든 테이블에 RLS를 켜고 정책을 두지 않아, 앱에 들어가는 공개 키로는 테이블을 읽거나 쓸 수 없다.
@@ -606,7 +606,7 @@ sequenceDiagram
 | GET | /drawings/{turn_id} | 권한 확인 후 그림 |
 | GET | /drawings/{turn_id}/blurred | 진행 중인 라운드의 최신 그림을 흐리게 |
 
-계정 삭제는 `POST /me/delete`이고 규칙은 [GAMES.md](GAMES.md)에 있다. 남은 API: 신고, 차단/해제.
+계정 삭제는 `POST /me/delete`이고 규칙은 [GAMES.md](GAMES.md)에 있다. 신고와 차단은 `POST /reports`, `GET /blocks`, `PUT /blocks/:user`, `DELETE /blocks/:user`이고 규칙은 [SOCIAL.md](SOCIAL.md)에 있다.
 
 ### 9.2 위젯 응답 예시
 
