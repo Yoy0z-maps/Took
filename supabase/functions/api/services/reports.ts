@@ -92,11 +92,13 @@ interface Content {
   open: boolean;
 }
 
-/** 신고한 내용의 지금 모습. 이미 지워졌으면 null이다. */
+/** 신고한 내용의 지금 모습. 스토리에 붙인 글자와 GIF는 그림 파일에 없어 글로 보여 준다. 이미 지워졌으면 null이다. */
 async function contentOf(db: Db, kind: Kind, id: string): Promise<Content | null> {
   const [found] = kind === "POST"
     ? await db<Content[]>`
-      select null as text, coalesce(p.image_key, s.image_key || '.png', g.image_key) as image_key,
+      select (select string_agg(coalesce(d ->> 'text', d ->> 'url'), E'\\n' order by n)
+          from jsonb_array_elements(p.decorations) with ordinality as a (d, n)) as text,
+        coalesce(p.image_key, s.image_key || '.png', g.image_key) as image_key,
         false as open
       from posts p left join submissions s on s.turn_id = p.turn_id
       left join game_submissions g on g.id = p.submission_id where p.id = ${id}`

@@ -235,6 +235,22 @@ scenario("신고한 그림은 나에게 바로 가려지고, 운영자가 지우
   );
 });
 
+scenario("신고받은 스토리에 붙인 글자와 GIF도 운영자에게 보인다", async (w) => {
+  const [a, b] = [await w.user("가"), await w.user("나")];
+  await befriend(w, a, b);
+  const post = await story(w, a);
+  const place = { x: 0.5, y: 0.5, size: 0.2, angle: 0 };
+  const url = "https://static.klipy.com/ii/x.gif";
+  const decorations = [
+    { kind: "TEXT", ...place, text: "나쁜 말", color: "#000000", fill: false },
+    { kind: "GIF", ...place, id: "x", url, ratio: 1 },
+  ];
+  await w.call(a, "PUT", `/posts/${post}/decorations`, { json: { decorations }, expect: 204 });
+  await report(w, b, "POST", post);
+  const [item] = await (await desk(w)).list();
+  eq([item.text, item.has_image], [`나쁜 말\n${url}`, true]);
+});
+
 scenario("문제가 없으면 그대로 두고 신고한 사람에게만 계속 가린다", async (w) => {
   const [a, b] = [await w.user("가"), await w.user("나")];
   await befriend(w, a, b);
