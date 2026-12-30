@@ -94,6 +94,7 @@ export const ko = {
   },
   post: {
     share: '메인에 공유하기',
+    groupHidden: '그룹 설정에서 이 그룹의 그림을 가려 두었어요.',
     secret: '아직 비밀인 제시어',
     secretWhy: '내 그룹에서 이 제시어를 끝내면 보여요.',
     remove: '그림 지우기',
@@ -201,6 +202,8 @@ export const ko = {
     notify: '이 그룹 알림 받기',
     notifyWhat: '내 차례가 되거나, 친구가 툭! 찌르거나, 릴레이와 게임 소식이 있을 때 알려 드려요.',
     notifyBlocked: '휴대폰에서 Took! 알림이 꺼져 있어요. 켜야 알림이 와요.',
+    onHome: '이 그룹의 내 그림을 메인에 공유하기',
+    onHomeWhat: '끄면 이 그룹에서 그린 내 그림이 모두 메인에서 가려져요. 그림 하나만 가리려면 마이 페이지에서 그 그림을 눌러 주세요.',
     openSettings: '휴대폰 설정 열기',
     members: (n: number) => `함께하는 친구 ${n}명`,
     owner: '방장',

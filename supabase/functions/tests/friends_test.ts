@@ -121,8 +121,8 @@ scenario("친구의 그룹이 아직 하지 않은 제시어는 이름을 가린
   assert(group);
 });
 
-scenario("그림은 메인에 저절로 나오고 그림마다 가릴 수 있다", async (w) => {
-  const { order, friend, post } = await finished(w);
+scenario("그림은 메인에 저절로 나오고 그림이나 그룹마다 가릴 수 있다", async (w) => {
+  const { group, order, friend, post } = await finished(w);
   const feed = async (u: string) =>
     (await w.call(u, "GET", "/feed")).posts.map((p: { id: string }) => p.id);
   eq([await feed(friend), await feed(order[0])], [[post.id], [post.id]]);
@@ -134,6 +134,19 @@ scenario("그림은 메인에 저절로 나오고 그림마다 가릴 수 있다
   eq([await feed(friend), await feed(order[0])], [[], []]);
   eq((await pageOf(w, friend, order[0])).posts.length, 1); // 마이 페이지에는 남는다
   await share(true);
+
+  const home = (u: string, on: unknown) =>
+    w.call(u, "PUT", `/groups/${group}/home`, { json: { on } });
+  await home(order[1], false); // 남의 설정은 내 그림에 영향을 주지 않는다
+  eq(await feed(friend), [post.id]);
+  eq((await home(order[0], false)).on_home, false);
+  eq([await feed(friend), await feed(order[0])], [[], []]);
+  eq((await w.call(order[0], "GET", `/posts/${post.id}`)).group_hidden, true);
+  eq((await w.call(friend, "GET", `/posts/${post.id}`)).group_hidden, false);
+  await w.fails(404, friend, "PUT", `/groups/${group}/home`, { json: { on: false } });
+  await w.fails(422, order[0], "PUT", `/groups/${group}/home`, { json: { on: "false" } });
+  await home(order[0], true);
+  eq(await feed(friend), [post.id]);
   await w.call(friend, "DELETE", `/friends/${order[0]}`, { expect: 204 });
   eq(await feed(friend), []);
 });

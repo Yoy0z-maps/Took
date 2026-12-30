@@ -5,6 +5,9 @@ alter table profiles
   add column friend_code varchar(12) unique,              -- 친구가 되려고 알려 주는 코드. 처음 볼 때 만든다.
   add column notices_seen_at timestamptz;
 
+-- 이 그룹에서 그린 내 그림을 메인에도 보일지. 끄면 그림마다 정한 것과 상관없이 모두 가린다.
+alter table group_members add column on_home boolean not null default true;
+
 -- 친구는 언제나 서로 친구다. 한 쌍에 한 줄만 두도록 작은 ID를 user_a에 둔다.
 create table friendships (
   user_a uuid not null references profiles (id),

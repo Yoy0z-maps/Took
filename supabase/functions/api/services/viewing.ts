@@ -46,12 +46,14 @@ async function latestDrawing(db: Db, roundId: string): Promise<Turn | null> {
   return turn ?? null;
 }
 
-/** notify는 보는 사람이 이 그룹의 알림을 받는지다. */
+/** notify와 on_home은 보는 사람이 이 그룹에 정해 둔 것이다. */
 export async function groupDetail(db: Db, userId: string, groupId: string, now: Date) {
   const [group] = await db<Group[]>`select * from groups where id = ${groupId}`;
-  const members = await db<(Person & { notify: boolean })[]>`
-    select m.user_id, p.nickname, p.avatar_id, m.notify from group_members m join profiles p on p.id = m.user_id
+  const members = await db<(Person & { notify: boolean; on_home: boolean })[]>`
+    select m.user_id, p.nickname, p.avatar_id, m.notify, m.on_home
+    from group_members m join profiles p on p.id = m.user_id
     where m.group_id = ${groupId} and m.left_at is null order by m.joined_at`;
+  const mine = members.find((m) => m.user_id === userId);
   const [active] = await db<Person[]>`
     select t.user_id, p.nickname, p.avatar_id from turns t join rounds r on r.id = t.round_id
     join profiles p on p.id = t.user_id
@@ -65,8 +67,9 @@ export async function groupDetail(db: Db, userId: string, groupId: string, now: 
     next_open_at: group.next_open_at,
     day: dayCount(group.created_at, now, group.time_zone),
     active: active ?? null,
-    notify: members.find((m) => m.user_id === userId)?.notify ?? true,
-    members: members.map(({ notify: _, ...person }) => person),
+    notify: mine?.notify ?? true,
+    on_home: mine?.on_home ?? true,
+    members: members.map(({ notify: _, on_home: __, ...person }) => person),
   };
 }
 

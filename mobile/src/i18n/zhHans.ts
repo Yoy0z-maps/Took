@@ -95,6 +95,7 @@ export const zhHans: Texts = {
   },
   post: {
     share: '分享到首页',
+    groupHidden: '你在小组设置里隐藏了这个小组的画。',
     secret: '题目还是秘密',
     secretWhy: '等你的小组完成这个题目后就能看到。',
     remove: '删除这幅画',
@@ -202,6 +203,8 @@ export const zhHans: Texts = {
     notify: '接收这个小组的通知',
     notifyWhat: '轮到你、有朋友戳你，或者接力和游戏有新消息时，会通知你。',
     notifyBlocked: '手机上Took!的通知已关闭，打开后才能收到通知。',
+    onHome: '把我在这个小组的画分享到首页',
+    onHomeWhat: '关闭后，你在这个小组画的画都不会出现在首页。只想隐藏一幅时，请在“我的”里点那幅画。',
     openSettings: '打开手机设置',
     members: (n) => `${n}位成员`,
     owner: '组长',

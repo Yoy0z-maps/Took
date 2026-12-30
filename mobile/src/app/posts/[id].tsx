@@ -50,9 +50,9 @@ export default function PostScreen() {
           {post.mine ? (
             <Card>
               <Check
-                on={post.shared}
+                on={post.shared && !post.group_hidden}
                 label={t.post.share}
-                disabled={busy}
+                disabled={busy || post.group_hidden}
                 onPress={() =>
                   run(async () => {
                     await api.sharePost(id, !post.shared);
@@ -60,6 +60,7 @@ export default function PostScreen() {
                   })
                 }
               />
+              {post.group_hidden ? <Note>{t.post.groupHidden}</Note> : null}
             </Card>
           ) : null}
           <Comments source={source} owner={post.mine} like={<PostLike post={post} onChange={reload} />} />

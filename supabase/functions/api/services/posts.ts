@@ -25,6 +25,7 @@ interface Row extends Person {
   kind: Kind;
   created_at: Date;
   shared: boolean;
+  group_hidden: boolean;
   expires_at: Date | null;
   highlighted_at: Date | null;
   drawn_by: string | null;
@@ -47,11 +48,19 @@ const visibleTo = (db: Db, me: string, now: Date) =>
   db`(p.kind <> 'STORY' or p.highlighted_at is not null or p.expires_at > ${now})
     and (p.user_id = ${me} or (p.kind <> 'PORTRAIT' and p.user_id in (${friendIds(db, me)})))`;
 
+/** 주인이 이 그룹의 그림을 메인에서 가렸는가. 그룹을 나간 뒤에도 그대로다. */
+const groupHidden = (db: Db) =>
+  db`exists (
+    select 1 from group_members h
+    where h.group_id = coalesce(r.group_id, e.group_id) and h.user_id = p.user_id
+      and not h.on_home)`;
+
 /** spoiler: 보는 사람의 그룹이 아직 끝내지 않은 제시어. 정답이 새지 않게 이름을 가린다. */
 const select = (db: Db, me: string, where: unknown, tail: unknown) =>
   db<Row[]>`
     select p.id, p.kind, p.created_at, p.shared, p.expires_at, p.highlighted_at,
       p.user_id, u.nickname, u.avatar_id, p.drawn_by, d.nickname as drawn_by_name,
+      ${groupHidden(db)} as group_hidden,
       e.mode, coalesce(r.prompt_text, e.keyword) as keyword,
       coalesce(r.versions, e.versions) as versions,
       p.user_id <> ${me} and r.id is not null and exists (
@@ -86,6 +95,8 @@ function view(row: Row, me: string, language: Language) {
     created_at: row.created_at,
     mine,
     shared: row.shared,
+    /** 그룹 설정에서 가려 두었는지는 주인에게만 알려 준다. */
+    group_hidden: mine && row.group_hidden,
     likes: row.likes,
     liked: row.liked,
     comment_count: row.comment_count,
@@ -114,13 +125,14 @@ async function page(
   };
 }
 
-/** 메인. 나와 친구들의 그림. 주인이 꺼 둔 것은 빠진다. */
+/** 메인. 나와 친구들의 그림. 주인이 그림이나 그룹에서 꺼 둔 것은 빠진다. */
 export const feed = (db: Db, me: string, now: Date, language: Language, limit: number) =>
   page(
     db,
     me,
     language,
-    db`p.kind in ('RELAY', 'GAME') and p.shared and ${visibleTo(db, me, now)}`,
+    db`p.kind in ('RELAY', 'GAME') and p.shared and not ${groupHidden(db)}
+      and ${visibleTo(db, me, now)}`,
     db`p.created_at desc, p.id`,
     limit,
   );

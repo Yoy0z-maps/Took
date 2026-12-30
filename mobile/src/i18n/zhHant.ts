@@ -96,6 +96,7 @@ export const zhHant: Texts = {
   },
   post: {
     share: '分享到首頁',
+    groupHidden: '你在群組設定裡隱藏了這個群組的畫。',
     secret: '題目還是祕密',
     secretWhy: '等你的群組完成這個題目後就看得到。',
     remove: '刪除這幅畫',
@@ -203,6 +204,8 @@ export const zhHant: Texts = {
     notify: '接收這個群組的通知',
     notifyWhat: '輪到你、有朋友戳你，或是接力和遊戲有新消息時，會通知你。',
     notifyBlocked: '手機上Took!的通知已關閉，開啟後才能收到通知。',
+    onHome: '把我在這個群組的畫分享到首頁',
+    onHomeWhat: '關閉後，你在這個群組畫的畫都不會出現在首頁。只想隱藏一幅時，請在「我的頁面」點那幅畫。',
     openSettings: '開啟手機設定',
     members: (n) => `${n}位成員`,
     owner: '群主',

@@ -173,6 +173,14 @@ export async function setNotify(db: Db, userId: string, groupId: string, on: unk
     update group_members set notify = ${on} where group_id = ${groupId} and user_id = ${userId}`;
 }
 
+/** 이 그룹에서 그린 내 그림을 메인에도 보일지 정한다. 본인 것만 바꾼다. */
+export async function setOnHome(db: Db, userId: string, groupId: string, on: unknown) {
+  if (typeof on !== "boolean") throw invalid(ERRORS.BAD_REQUEST);
+  await requireMember(db, groupId, userId);
+  await db`
+    update group_members set on_home = ${on} where group_id = ${groupId} and user_id = ${userId}`;
+}
+
 /** 스스로 나가거나(actor == target) 방장이 내보낸다. */
 export async function removeMember(
   db: Db,

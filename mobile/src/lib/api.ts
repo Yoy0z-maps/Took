@@ -40,6 +40,8 @@ export interface Group {
   members: Profile[];
   /** 내가 이 그룹의 알림을 받는가. 예전 서버는 주지 않는다. */
   notify?: boolean;
+  /** 이 그룹에서 그린 내 그림을 메인에도 보이는가. */
+  on_home?: boolean;
   /** 그룹 목록에서만 온다. 지금 내가 할 수 있는 게임의 수. */
   games_to_do?: number;
 }
@@ -162,6 +164,7 @@ export const api = {
   createGroup: (name: string) => json<Group>('POST', '/groups', { name, time_zone: timeZone() }),
   joinGroup: (code: string) => json<Group>('POST', '/groups/join', { code }),
   group: (id: string) => json<Group>('GET', `/groups/${id}`),
+  saveOnHome: (id: string, on: boolean) => json<Group>('PUT', `/groups/${id}/home`, { on }),
   saveNotify: (id: string, on: boolean) => json<Group>('PUT', `/groups/${id}/notify`, { on }),
   removeMember: async (id: string, userId: string) => {
     await send('DELETE', `/api/v1/groups/${id}/members/${userId}`);

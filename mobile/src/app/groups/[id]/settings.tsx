@@ -80,6 +80,22 @@ export default function GroupSettings() {
           {allowed ? null : <TextButton label={t.settings.openSettings} onPress={() => Linking.openSettings()} />}
         </Card>
       )}
+      {group.on_home === undefined ? null : (
+        <Card>
+          <Check
+            on={group.on_home}
+            disabled={busy}
+            label={t.settings.onHome}
+            onPress={() =>
+              run(async () => {
+                await api.saveOnHome(id, !group.on_home);
+                await reload();
+              })
+            }
+          />
+          <Note>{t.settings.onHomeWhat}</Note>
+        </Card>
+      )}
       <Card>
         <Note>{t.settings.members(group.members.length)}</Note>
         {group.members.map((member, i) => (

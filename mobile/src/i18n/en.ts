@@ -97,6 +97,7 @@ export const en: Texts = {
   },
   post: {
     share: 'Share on Home',
+    groupHidden: "You've hidden this group's drawings in the group's settings.",
     secret: 'Prompt still a secret',
     secretWhy: "You'll see it once your own group finishes this prompt.",
     remove: 'Delete drawing',
@@ -204,6 +205,8 @@ export const en: Texts = {
     notify: 'Notifications for this group',
     notifyWhat: "We'll tell you when it's your turn, when a friend pokes you, and when there's news about relays and games.",
     notifyBlocked: 'Notifications for Took! are off on your phone. Turn them on to get any.',
+    onHome: 'Share my drawings from this group on Home',
+    onHomeWhat: "Turn this off to hide everything you've drawn in this group from Home. To hide just one drawing, tap it on My Page.",
     openSettings: 'Open phone settings',
     members: (n) => s(n, 'member'),
     owner: 'Host',

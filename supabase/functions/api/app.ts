@@ -170,6 +170,11 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     await groups.setNotify(sql, c.get("userId"), id(c, "group"), on);
     return c.json(await viewing.groupDetail(sql, c.get("userId"), id(c, "group"), now()));
   });
+  v1.put("/groups/:group/home", async (c) => {
+    const { on } = await body(c);
+    await groups.setOnHome(sql, c.get("userId"), id(c, "group"), on);
+    return c.json(await viewing.groupDetail(sql, c.get("userId"), id(c, "group"), now()));
+  });
   // 본인 ID면 탈퇴, 다른 멤버의 ID면 방장의 내보내기.
   v1.delete("/groups/:group/members/:member", async (c) => {
     await sql.begin((tx) =>

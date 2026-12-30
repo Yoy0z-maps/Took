@@ -19,6 +19,8 @@ export interface Post {
   mine: boolean;
   /** 메인에도 보이는가. */
   shared: boolean;
+  /** 내가 그룹 설정에서 이 그룹의 그림을 가려 두었는가. */
+  group_hidden: boolean;
   likes: number;
   liked: boolean;
   comment_count: number;
