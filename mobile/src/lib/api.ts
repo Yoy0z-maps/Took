@@ -23,7 +23,11 @@ export interface Me extends Profile {
   ai_consent?: boolean;
   /** 툭AI로 무엇을 보내는지 지금 안내를 봐야 한다. 동의를 거둔 사람은 false다. */
   ai_notice_due?: boolean;
+  /** 부적절한 그림을 거르려고 그림을 보낸다는 지금 안내를 봐야 한다. 예전 서버는 주지 않는다. */
+  filter_notice_due?: boolean;
 }
+/** 그림을 OpenAI로 보낸다는 안내를 보여 줘야 하는가. */
+export const aiNoticeDue = (me: Me) => me.filter_notice_due ?? me.ai_notice_due ?? me.ai_consent === false;
 export interface MyDrawing {
   drawing_url: string;
   prompt: string;
@@ -133,6 +137,8 @@ async function send(method: string, path: string, body?: object, key?: string) {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${data.session?.access_token ?? ''}`,
     'X-Took-Language': language,
+    // 그림 검사(OpenAI)를 쓸 수 없는 지역이면 서버가 그림을 보내지 않는다.
+    'X-Took-Time-Zone': timeZone() ?? '',
   };
   const form = body instanceof FormData;
   if (body && !form) headers['Content-Type'] = 'application/json';

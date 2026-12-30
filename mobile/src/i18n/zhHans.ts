@@ -188,7 +188,7 @@ export const zhHans: Texts = {
     age: '［必选］我已满14周岁',
     termsCheck: '［必选］我同意使用条款',
     /** 로그인 화면과 안내 화면에서 동의를 대신하는 문장. */
-    aiNotice: '继续即表示你同意使用条款，并同意将你的画和猜的答案发送给 OpenAI（美国），供 Took AI 评判。',
+    aiNotice: '继续即表示你同意使用条款，并同意将你的画和猜的答案发送给 OpenAI（美国），供 Took AI 评判并过滤不当画作。',
     terms: '使用条款',
     privacy: '隐私政策',
   },

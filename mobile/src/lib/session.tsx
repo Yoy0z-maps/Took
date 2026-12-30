@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useState } from 'react';
-import { api, ApiError, type Me } from './api';
+import { aiNoticeDue, api, ApiError, type Me } from './api';
 import { supabase } from './supabase';
 import { clearWidget } from './widgetSync';
 
@@ -64,7 +64,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   else if (profile === undefined) state = 'loading';
   else if (!profile) state = 'needsNickname';
   // 예전 서버는 이 값을 주지 않는다. 그때는 묻지 않는다.
-  else if (profile.terms_agreed === false || (profile.ai_notice_due ?? profile.ai_consent === false)) {
+  else if (profile.terms_agreed === false || aiNoticeDue(profile)) {
     state = 'needsTerms';
   }
 

@@ -66,8 +66,8 @@ export function Agreements({ value, onChange }: { value: Agreed; onChange: (valu
 export const AiNotice = ({ small = false }: { small?: boolean }) => (
   <Text lineBreakStrategyIOS="hangul-word" textBreakStrategy="balanced" style={[styles.notice, small && styles.small]}>{t.join.aiNotice}</Text>
 );
-/** 이 안내를 보고 동의했다는 기록. 보내는 것이 늘어 문장이 바뀌면 서버의 AI_NOTICE_VERSION과 함께 올린다. */
-export const AI_AGREED = { ai: true, ai_notice: 2 } as const;
+/** 이 안내를 보고 동의했다는 기록. 보내는 것이 늘어 문장이 바뀌면 서버의 FILTER_NOTICE_VERSION과 함께 올린다. */
+export const AI_AGREED = { ai: true, ai_notice: 3 } as const;
 
 const styles = StyleSheet.create({
   check: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },

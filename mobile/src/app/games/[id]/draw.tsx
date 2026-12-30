@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, Text } from 'react-native';
+import { Alert, AppState, StyleSheet, Text } from 'react-native';
 import { SketchBox } from '@/components/sketch';
 import { Button, Card, Loading, Note, Problem, Screen, Title } from '@/components/ui';
 import { DrawingPad } from '@/drawing/DrawingPad';
@@ -59,6 +59,11 @@ export default function DrawScreen() {
         else await api.submitGameDrawing(id, renderPng(drawn));
         leave();
       } catch (e) {
+        // 부적절해 보여 거른 그림이다. 서버가 시작하기 전으로 되돌려 두어 처음부터 다시 그린다.
+        if (e instanceof ApiError && e.code === 'BLOCKED_DRAWING') {
+          Alert.alert(e.message);
+          return leave();
+        }
         // 서버가 받지 않는다고 답했으면 다시 보내도 같으므로 게임 화면에서 상태를 보여 준다.
         if (e instanceof ApiError && ['ALREADY_SUBMITTED', 'TIME_OVER', 'TURN_NOT_ACTIVE', 'NOTHING_TO_SKIP'].includes(e.code)) return leave();
         setError(e as Error);
