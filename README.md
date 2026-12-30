@@ -4,6 +4,7 @@
 
 - 기획과 규칙: [docs/PRD.md](docs/PRD.md)
 - 새 게임 3종, 툭AI, 공유 카드: [docs/GAMES.md](docs/GAMES.md)
+- 하단 탭, 친구, 스토리, 마이 페이지, 공지 올리기: [docs/SOCIAL.md](docs/SOCIAL.md)
 - 다섯 언어와 지역 시간: [docs/I18N.md](docs/I18N.md)
 - 서버: `supabase/` (DB 스키마, API 함수, 예약 작업)
 - 앱: `mobile/` (Expo). 로그인, 그룹, 그리기와 맞히기, 결과, 홈 위젯
