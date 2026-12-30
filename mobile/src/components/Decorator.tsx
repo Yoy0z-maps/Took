@@ -2,10 +2,12 @@ import { type PropsWithChildren, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import { EditableDecorations } from '@/components/Decorations';
+import { GifPicker } from '@/components/GifPicker';
 import { SketchBox, SketchPage } from '@/components/sketch';
 import { Field, Note } from '@/components/ui';
 import { t } from '@/i18n';
-import { type Decoration, type Draft, fit, MAX_DECORATIONS, type Move, moved } from '@/lib/decorations';
+import { type Decoration, type Draft, fit, MAX_DECORATIONS, MAX_GIFS, type Move, moved } from '@/lib/decorations';
+import { hasGifs } from '@/lib/klipy';
 import { CRAYON, HAND, INK } from '@/theme';
 
 const COLORS = ['#2B211A', '#FFFFFF', '#E4572E', '#F58F29', '#FFD36B', '#4CAF50', '#2E86DE', '#1B3A6B', '#8E5BD0', '#F06CA8', '#8A5A3C', '#8C8C8C'];
@@ -30,11 +32,11 @@ interface Props extends PropsWithChildren {
   locked?: boolean;
 }
 
-/** 그림(children) 위에 글자와 이모지를 붙이고 손가락으로 옮기고 키우고 돌린다. */
+/** 그림(children) 위에 글자, 이모지, GIF를 붙이고 손가락으로 옮기고 키우고 돌린다. */
 export function Decorator({ children, items, onChange, locked = false }: Props) {
   const size = usePageSize();
   const [selected, setSelected] = useState<number | null>(null);
-  const [open, setOpen] = useState<'emoji' | null>(null);
+  const [open, setOpen] = useState<'emoji' | 'gif' | null>(null);
   const boxes = useRef(new Map<number, { width: number; height: number }>());
   /** 지금 손가락이 끄는 것. 빈 곳을 짚었으면 null이다. */
   const held = useRef<number | null>(null);
@@ -53,6 +55,7 @@ export function Decorator({ children, items, onChange, locked = false }: Props) 
   // 같은 자리에 겹치지 않게 조금씩 비켜 놓는다.
   const place = (size: number) => ({ x: 0.5, y: 0.3 + (items.length % 5) * 0.1, size, angle: 0 });
   const full = items.length >= MAX_DECORATIONS;
+  const gifsFull = items.filter((d) => d.kind === 'GIF').length >= MAX_GIFS;
 
   /** 짚은 곳의 맨 위에 있는 것. 돌아가 있으면 짚은 점을 거꾸로 돌려 본다. */
   const hit = (x: number, y: number) =>
@@ -131,6 +134,7 @@ export function Decorator({ children, items, onChange, locked = false }: Props) 
       <View style={styles.row}>
         {chip(t.decorate.addText, () => add({ kind: 'TEXT', ...place(0.11), text: '', color: COLORS[2], fill: false }), { off: full })}
         {chip(t.decorate.addEmoji, () => setOpen(open === 'emoji' ? null : 'emoji'), { on: open === 'emoji', off: full })}
+        {hasGifs ? chip(t.decorate.addGif, () => setOpen('gif'), { off: full || gifsFull }) : null}
       </View>
       {open === 'emoji' && !full ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.scroll}>
@@ -202,6 +206,9 @@ export function Decorator({ children, items, onChange, locked = false }: Props) 
       ) : (
         <Note>{t.decorate.how}</Note>
       )}
+      {open === 'gif' ? (
+        <GifPicker onClose={() => setOpen(null)} onPick={({ id, url, ratio }) => add({ kind: 'GIF', ...place(0.45), id, url, ratio })} />
+      ) : null}
     </>
   );
 }
