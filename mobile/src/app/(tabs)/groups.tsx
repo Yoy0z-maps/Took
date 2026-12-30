@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Avatar, Avatars } from '@/components/Avatars';
+import { Avatars } from '@/components/Avatars';
 import { GameRow, TodayRow } from '@/components/GamesToday';
 import { Crayon } from '@/components/sketch';
 import { Body, Button, Card, Field, Loading, Note, Problem, Screen, Title, useAction } from '@/components/ui';
@@ -36,7 +36,8 @@ async function loadToday(): Promise<Today[]> {
   );
 }
 
-export default function Home() {
+/** 피드. 내 그룹과 오늘 할 것, 그룹을 만들거나 코드로 들어가는 곳. */
+export default function GroupsTab() {
   const { profile } = useSession();
   const { data: today, error, reload, refresh, refreshing } = useLoad(loadToday);
   const create = useAction();
@@ -51,11 +52,6 @@ export default function Home() {
       <View>
         <Title>{t.home.hello(profile?.nickname ?? '')}</Title>
         <Crayon width={130} color={CRAYON.yellow} />
-        {profile ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={t.home.changePhoto} hitSlop={8} onPress={() => router.push('/profile')} style={styles.me}>
-            <Avatar person={profile} index={0} size={58} />
-          </Pressable>
-        ) : null}
       </View>
       <Problem error={error} onRetry={reload} />
       {today?.map((one) => <GroupToday key={one.group.id} {...one} owner={one.group.owner_id === profile?.user_id} />)}
@@ -155,5 +151,4 @@ const styles = StyleSheet.create({
   groupTop: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
   groupName: { flex: 1, fontFamily: HAND, letterSpacing: -1.1, fontSize: 24, lineHeight: 30, color: INK },
   see: { fontFamily: HAND, letterSpacing: -0.8, fontSize: 18, color: INK },
-  me: { position: 'absolute', right: 2, top: 0 },
 });

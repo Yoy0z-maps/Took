@@ -22,6 +22,7 @@ import * as games from "./services/games.ts";
 import { setLike } from "./services/likes.ts";
 import * as gameViews from "./services/gameViews.ts";
 import * as groups from "./services/groups.ts";
+import * as posts from "./services/posts.ts";
 import { type AskLlm, generateWeek } from "./services/prompts.ts";
 import * as pushes from "./services/pushes.ts";
 import { openRoundIfDue, sitOut } from "./services/rounds.ts";
@@ -356,6 +357,63 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   });
   v1.delete("/friends/:user", async (c) => {
     await friends.unfriend(sql, me(c), id(c, "user"));
+    return c.body(null, 204);
+  });
+
+  // 메인, 마이 페이지, 스토리
+  const limit = (c: Context) => Number(c.req.query("limit") ?? 30);
+  v1.get(
+    "/feed",
+    async (c) => c.json(await posts.feed(sql, me(c), now(), c.get("language"), limit(c))),
+  );
+  v1.get(
+    "/people/:user",
+    async (c) => c.json(await posts.person(sql, me(c), id(c, "user"), now(), c.get("language"))),
+  );
+  v1.get(
+    "/people/:user/posts",
+    async (c) =>
+      c.json(
+        await posts.postsOf(sql, me(c), id(c, "user"), now(), c.get("language"), limit(c)),
+      ),
+  );
+  const postView = async (c: Context<Env>) =>
+    c.json(await posts.post(sql, me(c), id(c, "post"), now(), c.get("language")));
+  v1.get("/posts/:post", postView);
+  v1.get("/posts/:post/image", async (c) => {
+    const response = png(await store.get(await posts.imageKey(sql, me(c), id(c, "post"), now())));
+    response.headers.set("Cache-Control", "private, max-age=86400, immutable");
+    return response;
+  });
+  v1.put("/posts/:post/share", async (c) => {
+    await posts.share(sql, me(c), id(c, "post"), (await body(c)).on, now());
+    return await postView(c);
+  });
+  v1.put("/posts/:post/like", async (c) => {
+    await posts.like(sql, me(c), id(c, "post"), true, now());
+    return await postView(c);
+  });
+  v1.delete("/posts/:post/like", async (c) => {
+    await posts.like(sql, me(c), id(c, "post"), false, now());
+    return await postView(c);
+  });
+  // everywhere=1이면 그룹의 기록에서도 지운다.
+  v1.delete("/posts/:post", async (c) => {
+    const everywhere = c.req.query("everywhere") === "1";
+    await posts.removePost(sql, store, me(c), id(c, "post"), everywhere, now());
+    return c.body(null, 204);
+  });
+  v1.get(
+    "/posts/:post/comments",
+    async (c) => c.json(await posts.listComments(sql, me(c), id(c, "post"), now())),
+  );
+  v1.put("/posts/:post/comments/:comment", async (c) => {
+    const { text } = await body(c);
+    await posts.addComment(sql, me(c), id(c, "post"), id(c, "comment"), text, now());
+    return c.body(null, 204);
+  });
+  v1.delete("/post-comments/:comment", async (c) => {
+    await posts.removeComment(sql, me(c), id(c, "comment"));
     return c.body(null, 204);
   });
 

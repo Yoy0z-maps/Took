@@ -4,6 +4,7 @@ import type { Stroke } from '@/drawing/strokes';
 import { language, t, timeZone } from '@/i18n';
 import type { WidgetResponse } from '@/widget/content';
 import type { GameFeedback, GameMode, GameView, PastGame, TodayGames } from './games';
+import type { Friends, PersonPage, Post, Posts, Relation } from './social';
 import { supabase, SUPABASE_URL } from './supabase';
 
 /** HINT와 DESCRIBE는 예전 릴레이의 기록에만 남아 있다. */
@@ -206,6 +207,30 @@ export const api = {
   voteGame: (id: string, candidate: string) => json<GameView>('POST', `/games/${id}/vote`, { candidate }),
   sendGameFeedback: async (id: string, kind: GameFeedback['kind'], value: string) => {
     await send('POST', `/api/v1/games/${id}/feedback`, { kind, value });
+  },
+  friends: () => json<Friends>('GET', '/friends'),
+  requestByCode: (code: string) => json<{ user_id: string; relation: Relation }>('POST', '/friends', { code }),
+  /** 요청을 보낸다. 상대가 먼저 보냈으면 바로 친구가 된다. */
+  befriend: (id: string) => json<{ relation: Relation }>('PUT', `/friends/${id}`),
+  /** 친구를 끊거나 요청을 거절하거나 거둔다. */
+  unfriend: async (id: string) => {
+    await send('DELETE', `/api/v1/friends/${id}`);
+  },
+  feed: (limit: number) => json<Posts>('GET', `/feed?limit=${limit}`),
+  person: (id: string) => json<PersonPage>('GET', `/people/${id}`),
+  postsOf: (id: string, limit: number) => json<Posts>('GET', `/people/${id}/posts?limit=${limit}`),
+  post: (id: string) => json<Post>('GET', `/posts/${id}`),
+  sharePost: (id: string, on: boolean) => json<Post>('PUT', `/posts/${id}/share`, { on }),
+  likePost: (id: string, on: boolean) => json<Post>(on ? 'PUT' : 'DELETE', `/posts/${id}/like`),
+  removePost: async (id: string, everywhere = false) => {
+    await send('DELETE', `/api/v1/posts/${id}${everywhere ? '?everywhere=1' : ''}`);
+  },
+  postComments: (id: string) => json<Comment[]>('GET', `/posts/${id}/comments`),
+  addPostComment: async (id: string, comment: string, text: string) => {
+    await send('PUT', `/api/v1/posts/${id}/comments/${comment}`, { text });
+  },
+  removePostComment: async (id: string) => {
+    await send('DELETE', `/api/v1/post-comments/${id}`);
   },
   image: async (path: string) => (await send('GET', path)).bytes(),
 };

@@ -123,6 +123,7 @@ export async function completeRound(
     where id = ${round.id}`;
   await db`
     update groups set next_prompt_seq = ${round.prompt_seq + 1} where id = ${round.group_id}`;
+  await db`select post_drawings(${round.id}, null)`;
   await scheduleNext(db, round.group_id, now);
   for (const userId of await activeMemberIds(db, round.group_id)) {
     await notify(db, {

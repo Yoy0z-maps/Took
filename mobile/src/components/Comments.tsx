@@ -47,8 +47,16 @@ export interface CommentSource {
   remove: (id: string) => Promise<void>;
 }
 
-/** 댓글과 댓글 쓰는 칸. like는 댓글 버튼 왼쪽에 놓을 좋아요 버튼이다. */
-export function Comments({ source, like }: { source: CommentSource; like?: ReactNode }) {
+interface CommentsProps {
+  source: CommentSource;
+  /** 댓글 버튼 왼쪽에 놓을 좋아요 버튼. */
+  like?: ReactNode;
+  /** 내 그림이라 남의 댓글도 지울 수 있다. */
+  owner?: boolean;
+}
+
+/** 댓글과 댓글 쓰는 칸. */
+export function Comments({ source, like, owner = false }: CommentsProps) {
   const { profile } = useSession();
   const { data: comments, error, reload } = useLoad(source.load);
   const { busy, error: failed, run } = useAction();
@@ -107,8 +115,8 @@ export function Comments({ source, like }: { source: CommentSource; like?: React
                 <Text style={styles.name}>{`${comment.nickname}  ${time(comment.created_at)}`}</Text>
                 <Text style={styles.body}>{comment.body}</Text>
               </View>
-              {mine ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={t.comments.removeMine} hitSlop={12} onPress={() => remove(comment.id)}>
+              {mine || owner ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={mine ? t.comments.removeMine : t.comments.remove} hitSlop={12} onPress={() => remove(comment.id)}>
                   <Text style={styles.name}>{t.comments.remove}</Text>
                 </Pressable>
               ) : null}

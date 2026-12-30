@@ -1,10 +1,12 @@
 // 계정 삭제. 바로 익명으로 바꾸고, 남이 이어 그리는 중인 그림만 그 게임이 끝난 뒤에 지운다.
 import type { Db, Round, Sql } from "../db.ts";
-import { ERASED, GONE_NAME } from "../i18n.ts";
+import { GONE_NAME } from "../i18n.ts";
 import type { DrawingStore } from "../storage.ts";
 import { lockGroup } from "./access.ts";
 import { removeAvatarFile } from "./avatars.ts";
+import { eraseGameDrawing, eraseRelayWork } from "./erase.ts";
 import { removeMember } from "./groups.ts";
+import { eraseAllPosts } from "./posts.ts";
 import { cancelRound } from "./rounds.ts";
 
 /** 이만큼 지나도 끝나지 않는 릴레이는 멈추고 그림을 지운다. 개인정보처리방침의 30일보다 짧아야 한다. */
@@ -31,6 +33,9 @@ export async function deleteAccount(
     await tx`delete from round_likes where user_id = ${userId}`;
     await tx`delete from nudges where sender_id = ${userId}`;
     await tx`delete from friendships where ${userId} in (user_a, user_b)`;
+    await tx`delete from post_likes where user_id = ${userId}`;
+    await tx`delete from post_comments where user_id = ${userId}`;
+    await tx`delete from story_views where user_id = ${userId}`;
     await tx`delete from game_feedback where user_id = ${userId}`;
     // 내가 받은 알림과, 내 닉네임이 적힌 알림
     await tx`
@@ -38,7 +43,8 @@ export async function deleteAccount(
         or payload->>'sender_id' = ${userId}`;
     const [profile] = await tx<{ avatar_id: string | null }[]>`
       with before as (select id, avatar_id from profiles where id = ${userId} for update)
-      update profiles p set nickname = ${GONE_NAME.ko}, avatar_id = null, friend_code = null, terms_version = null,
+      update profiles p set nickname = ${GONE_NAME.ko}, avatar_id = null, friend_code = null,
+        terms_version = null,
         terms_agreed_at = null, ai_consent = false, ai_consent_at = null,
         ai_withdrawn_at = null, ai_notice_version = 1, language = 'ko',
         deleted_at = coalesce(p.deleted_at, ${now})
@@ -91,31 +97,20 @@ async function eraseAccount(
   await sql`
     delete from auth.audit_log_entries
     where payload->>'actor_id' = ${userId} or payload->'traits'->>'user_id' = ${userId}`;
-  const relay = await sql<{ turn_id: string; image_key: string | null; open: boolean }[]>`
-    select s.turn_id, s.image_key, r.status = 'IN_PROGRESS' as open
+  await eraseAllPosts(sql, store, userId);
+  const relay = await sql<{ turn_id: string; open: boolean }[]>`
+    select s.turn_id, r.status = 'IN_PROGRESS' as open
     from submissions s join turns t on t.id = s.turn_id join rounds r on r.id = t.round_id
     where t.user_id = ${userId} and s.content_hash <> ''`;
-  for (const { turn_id, image_key } of relay.filter((s) => !s.open)) {
-    if (image_key) {
-      await store.remove(`${image_key}.png`);
-      await store.remove(`${image_key}.blurred.png`);
-    }
-    await sql`
-      update submissions set kind = 'TEXT', image_key = null, content_hash = '',
-        body = ${ERASED[image_key ? "drawing" : "text"].ko}
-      where turn_id = ${turn_id}`;
+  for (const { turn_id } of relay.filter((s) => !s.open)) {
+    await eraseRelayWork(sql, store, turn_id);
   }
-  const games = await sql<{ id: string; image_key: string | null; open: boolean }[]>`
-    select s.id, s.image_key, g.closed_at is null as open
+  const games = await sql<{ id: string; open: boolean }[]>`
+    select s.id, g.closed_at is null as open
     from game_submissions s join game_players p on p.id = s.player_id
     join game_sessions g on g.id = p.session_id
     where p.user_id = ${userId} and s.content_hash <> ''`;
-  for (const { id, image_key } of games.filter((s) => !s.open)) {
-    if (image_key) await store.remove(image_key);
-    await sql`
-      update game_submissions set image_key = null, strokes = '[]', content_hash = ''
-      where id = ${id}`;
-  }
+  for (const { id } of games.filter((s) => !s.open)) await eraseGameDrawing(sql, store, id);
   if ([...relay, ...games].some((s) => s.open)) return false;
   await sql`update profiles set erased_at = ${now} where id = ${userId}`;
   return true;

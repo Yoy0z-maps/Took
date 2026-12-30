@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SketchBox } from '@/components/sketch';
 import { fullUrl, type Profile } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -43,14 +43,25 @@ export function Avatars({ people }: { people: Profile[] }) {
   );
 }
 
+interface PersonRowProps {
+  person: Profile;
+  index: number;
+  strong?: boolean;
+  /** 사진과 이름을 누르면 할 일. */
+  onPress?: () => void;
+  children?: ReactNode;
+}
+
 /** 사람 한 명과 오른쪽에 붙는 상태나 버튼. */
-export function PersonRow({ person, index, strong, children }: { person: Profile; index: number; strong?: boolean; children?: ReactNode }) {
+export function PersonRow({ person, index, strong, onPress, children }: PersonRowProps) {
   return (
     <View style={styles.person}>
-      <Avatar person={person} index={index} size={36} strong={strong} />
-      <Text style={styles.name} numberOfLines={1}>
-        {person.nickname}
-      </Text>
+      <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.who, pressed && { opacity: 0.6 }]}>
+        <Avatar person={person} index={index} size={36} strong={strong} />
+        <Text style={styles.name} numberOfLines={1}>
+          {person.nickname}
+        </Text>
+      </Pressable>
       {typeof children === 'string' ? <Text style={[styles.status, strong && { color: INK }]}>{children}</Text> : children}
     </View>
   );
@@ -62,6 +73,7 @@ const styles = StyleSheet.create({
   letter: { fontFamily: HAND, color: INK },
   small: { fontFamily: HAND, letterSpacing: -0.7, fontSize: 16, color: SOFT },
   person: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 42 },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   name: { fontFamily: HAND, letterSpacing: -0.9, fontSize: 21, color: INK, flex: 1 },
   status: { fontFamily: HAND, letterSpacing: -0.8, fontSize: 18, color: SOFT },
 });

@@ -68,7 +68,7 @@ export function onNotificationReceived(run: () => void): () => void {
   return () => subscription.remove();
 }
 
-/** 알림을 눌렀을 때 payload의 url(took://groups/...)을 돌려준다. 꺼진 앱을 연 알림도 포함한다. */
+/** 알림을 눌렀을 때 payload의 url(took://groups/..., took://people/..., took://portraits)을 돌려준다. 꺼진 앱을 연 알림도 포함한다. */
 export function onNotificationOpened(open: (url: string) => void): () => void {
   const handle = (response: Notifications.NotificationResponse | null) => {
     const url = response?.notification.request.content.data?.url;

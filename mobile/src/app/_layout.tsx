@@ -10,7 +10,7 @@ import { t } from '@/i18n';
 import { onInvited } from '@/lib/invite';
 import { SessionProvider, useSession } from '@/lib/session';
 import { refreshWidget } from '@/lib/widgetSync';
-import { APP_NAME, FONTS, HAND, INK, LOGO, PAPER } from '@/theme';
+import { FONTS, HAND, INK, PAPER } from '@/theme';
 import { askForPush, onNotificationOpened, onNotificationReceived, registerDevice } from '@/push';
 
 function Navigation() {
@@ -27,8 +27,9 @@ function Navigation() {
     registerDevice();
     const stopReceiving = onNotificationReceived(refreshWidget);
     const stopOpening = onNotificationOpened((url) => {
-      const groupId = url.match(/^took:\/\/groups\/([0-9a-f-]+)/)?.[1];
-      if (groupId) router.navigate({ pathname: '/groups/[id]', params: { id: groupId } });
+      const [, page, id] = url.match(/^took:\/\/(\w+)(?:\/([0-9a-f-]+))?/) ?? [];
+      if (page === 'groups' && id) router.navigate({ pathname: '/groups/[id]', params: { id } });
+      if (page === 'people' && id) router.navigate({ pathname: '/people/[id]', params: { id } });
     });
     const stopInviting = onInvited((code) => router.navigate({ pathname: '/join', params: { code } }));
     const subscription = AppState.addEventListener('change', (s) => s === 'active' && refreshWidget());
@@ -71,8 +72,11 @@ function Navigation() {
         <Stack.Screen name="terms" options={{ title: t.titles.terms }} />
       </Stack.Protected>
       <Stack.Protected guard={ready}>
-        <Stack.Screen name="index" options={{ title: APP_NAME, headerTitleStyle: { fontFamily: LOGO, fontSize: 22 } }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '' }} />
         <Stack.Screen name="join" options={{ title: t.titles.join }} />
+        <Stack.Screen name="friends" options={{ title: t.titles.friends }} />
+        <Stack.Screen name="people/[id]/index" options={{ title: '' }} />
+        <Stack.Screen name="posts/[id]" options={{ title: t.titles.post }} />
         <Stack.Screen name="profile/index" options={{ title: t.titles.profile }} />
         <Stack.Screen name="profile/draw" options={{ title: t.titles.drawProfile }} />
         <Stack.Screen name="profile/delete" options={{ title: t.titles.deleteAccount }} />

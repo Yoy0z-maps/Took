@@ -202,7 +202,7 @@ export class World {
     await sql`truncate profiles, groups, group_members, prompts, rounds, turns, submissions,
       nudges, comments, round_likes, game_prompts, game_sessions, game_players, game_submissions, game_votes,
       game_ai_reviews, ai_jobs, game_feedback, notification_outbox, device_tokens, push_tickets,
-      friendships restart identity cascade`;
+      friendships, posts, post_likes, post_comments, story_views restart identity cascade`;
     await sql`truncate auth.users cascade`;
     await sql`update app_settings set game_review_sent_at = null`;
     for (const [i, text] of PROMPTS.entries()) {

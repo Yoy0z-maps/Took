@@ -1,0 +1,200 @@
+import { assert, assertEquals as eq } from "@std/assert";
+import { addGamePrompts, drawing, prepareDatabase, PROMPTS, World } from "./world.ts";
+
+const sql = await prepareDatabase();
+const scenario = (name: string, run: (w: World) => Promise<void>) =>
+  Deno.test({
+    name,
+    fn: async () => await run(await World.create(sql)),
+    sanitizeResources: false,
+    sanitizeOps: false,
+  });
+
+const png = () => {
+  const form = new FormData();
+  form.set("file", new File([drawing() as BlobPart], "a.png", { type: "image/png" }));
+  return { form, expect: 204 };
+};
+const befriend = async (w: World, a: string, b: string) => {
+  await w.call(a, "PUT", `/friends/${b}`);
+  eq((await w.call(b, "PUT", `/friends/${a}`)).relation, "FRIENDS");
+};
+const pageOf = (w: World, viewer: string, owner: string) =>
+  w.call(viewer, "GET", `/people/${owner}/posts`);
+
+/** 셋이 끝낸 릴레이. 앞의 두 사람이 그렸고, 첫 사람은 그룹 밖의 친구가 있다. */
+async function finished(w: World) {
+  const { group, users } = await w.group(3);
+  await w.tick(21);
+  const order = await w.order(group, users[0]);
+  for (const u of order) await w.play(group, u, { answer: "모름" });
+  const friend = await w.user("바깥친구");
+  await befriend(w, order[0], friend);
+  const [post] = (await pageOf(w, order[0], order[0])).posts;
+  return { group, order, friend, post };
+}
+
+scenario("요청을 받아 줘야 서로 친구가 되고, 끊으면 둘 다 끊긴다", async (w) => {
+  const [a, b, c] = [await w.user("가"), await w.user("나"), await w.user("다")];
+  const token = await w.device(b);
+  const { code } = await w.call(b, "GET", "/friends");
+  eq((await w.call(b, "GET", "/friends")).code, code);
+  eq(await w.call(a, "POST", "/friends", { json: { code: ` ${code.toLowerCase()} ` } }), {
+    user_id: b,
+    relation: "SENT",
+  });
+  eq((await w.call(a, "PUT", `/friends/${b}`)).relation, "SENT"); // 혼자서는 친구가 될 수 없다
+  eq((await w.call(b, "GET", "/friends")).received.map((p: { user_id: string }) => p.user_id), [a]);
+  eq((await w.call(b, "GET", `/people/${b}`)).mine.requests, 1);
+  await w.deliver();
+  eq(w.sent, [{
+    to: token,
+    title: "Took!",
+    body: "가님이 친구가 되고 싶대!",
+    data: { url: `took://people/${a}` },
+  }]);
+  eq((await w.call(b, "PUT", `/friends/${a}`)).relation, "FRIENDS");
+  for (const u of [a, b]) {
+    eq((await w.call(u, "GET", "/friends")).friends.length, 1);
+    eq((await w.call(c, "GET", `/people/${u}`)).friend_count, 1);
+  }
+  await w.call(a, "DELETE", `/friends/${b}`, { expect: 204 });
+  eq((await w.call(b, "GET", `/people/${a}`)).relation, "NONE");
+  await w.call(a, "PUT", `/friends/${b}`); // 같은 날 다시 보내도 알림이 겹쳐 실패하지 않는다
+  eq((await w.pushes("FRIEND_REQUEST")).length, 1);
+
+  eq(await w.fails(409, b, "POST", "/friends", { json: { code } }), "CANNOT_BEFRIEND_SELF");
+  eq(
+    await w.fails(404, a, "POST", "/friends", { json: { code: "ZZZZZZZZ" } }),
+    "INVALID_FRIEND_CODE",
+  );
+  await w.fails(404, a, "PUT", `/friends/${crypto.randomUUID()}`);
+});
+
+scenario("동시에 서로 요청해도 친구가 된다", async (w) => {
+  const [a, b] = [await w.user("가"), await w.user("나")];
+  await Promise.all([w.call(a, "PUT", `/friends/${b}`), w.call(b, "PUT", `/friends/${a}`)]);
+  eq((await w.call(a, "GET", `/people/${b}`)).relation, "FRIENDS");
+});
+
+scenario("릴레이가 끝나면 그린 사람의 페이지에 올라가고 친구만 본다", async (w) => {
+  const { group, users } = await w.group(3);
+  await w.tick(21);
+  const order = await w.order(group, users[0]);
+  await w.play(group, order[0]);
+  eq((await pageOf(w, order[0], order[0])).posts, []); // 끝나기 전에는 올리지 않는다
+  await w.play(group, order[1]);
+  await w.play(group, order[2]);
+  const [mine] = (await pageOf(w, order[0], order[0])).posts;
+  eq([mine.kind, mine.prompt, mine.mine, mine.shared], ["RELAY", PROMPTS[0], true, true]);
+  eq((await pageOf(w, order[2], order[2])).posts, []); // 글로 맞힌 사람
+
+  // 같은 그룹이어도 친구가 아니면 볼 수 없다.
+  eq((await pageOf(w, order[1], order[0])).posts, []);
+  for (const path of ["", "/image", "/comments"]) {
+    await w.fails(404, order[1], "GET", `/posts/${mine.id}${path}`);
+  }
+  await befriend(w, order[0], order[1]);
+  eq((await pageOf(w, order[1], order[0])).posts.length, 1);
+  assert((await w.call(order[1], "GET", `/posts/${mine.id}/image`)).length > 0);
+});
+
+scenario("친구의 그룹이 아직 하지 않은 제시어는 이름을 가린다", async (w) => {
+  const { group, order, friend, post } = await finished(w);
+  const seen = async () => (await w.call(friend, "GET", `/posts/${post.id}`)).prompt;
+  eq(await seen(), PROMPTS[0]);
+  const { id: behind } = await w.call(friend, "POST", "/groups", {
+    expect: 201,
+    json: { name: "늦은 그룹" },
+  });
+  await sql`update groups set next_prompt_seq = 1 where id = ${behind}`;
+  eq(await seen(), null);
+  eq((await w.call(order[0], "GET", `/posts/${post.id}`)).prompt, PROMPTS[0]);
+  await sql`update groups set next_prompt_seq = 2 where id = ${behind}`;
+  eq(await seen(), PROMPTS[0]);
+  assert(group);
+});
+
+scenario("그림은 메인에 저절로 나오고 그림마다 가릴 수 있다", async (w) => {
+  const { order, friend, post } = await finished(w);
+  const feed = async (u: string) =>
+    (await w.call(u, "GET", "/feed")).posts.map((p: { id: string }) => p.id);
+  eq([await feed(friend), await feed(order[0])], [[post.id], [post.id]]);
+  assert(!(await feed(order[1])).includes(post.id)); // 친구가 아니면 보이지 않는다
+  const share = (on: boolean) =>
+    w.call(order[0], "PUT", `/posts/${post.id}/share`, { json: { on } });
+  await w.fails(404, friend, "PUT", `/posts/${post.id}/share`, { json: { on: false } });
+  eq((await share(false)).shared, false);
+  eq([await feed(friend), await feed(order[0])], [[], []]);
+  eq((await pageOf(w, friend, order[0])).posts.length, 1); // 마이 페이지에는 남는다
+  await share(true);
+  await w.call(friend, "DELETE", `/friends/${order[0]}`, { expect: 204 });
+  eq(await feed(friend), []);
+});
+
+scenario("그림의 좋아요와 댓글은 그룹의 댓글과 따로다", async (w) => {
+  const { group, order: [owner], friend, post } = await finished(w);
+  const path = `/posts/${post.id}`;
+  await w.call(friend, "PUT", `${path}/like`);
+  const liked = await w.call(friend, "PUT", `${path}/like`);
+  eq([liked.likes, liked.liked], [1, true]);
+  eq((await w.call(owner, "GET", path)).liked, false);
+  eq((await w.call(friend, "DELETE", `${path}/like`)).likes, 0);
+
+  const [one, two] = [crypto.randomUUID(), crypto.randomUUID()];
+  const say = (u: string, id: string, text: string, expect = 204) =>
+    w.call(u, "PUT", `${path}/comments/${id}`, { json: { text }, expect });
+  await say(friend, one, " 잘  그렸다 ");
+  await say(friend, one, "잘 그렸다");
+  await say(owner, two, "고마워");
+  await say(owner, crypto.randomUUID(), " ", 422);
+  const bodies = async () =>
+    (await w.call(owner, "GET", `${path}/comments`)).map((c: { body: string }) => c.body);
+  eq((await bodies()).sort(), ["고마워", "잘 그렸다"]);
+  eq((await w.call(owner, "GET", `/groups/${group}/rounds`))[0].comment_count, 0);
+  await w.fails(404, friend, "DELETE", `/post-comments/${two}`);
+  await w.call(owner, "DELETE", `/post-comments/${one}`, { expect: 204 }); // 내 그림에 달린 남의 댓글
+  eq(await bodies(), ["고마워"]);
+});
+
+scenario("게시물만 지우면 그룹에는 남고, 그룹에서도 지우면 파일까지 사라진다", async (w) => {
+  const { group, order, friend, post } = await finished(w);
+  const [{ round_id }] = await w.call(order[1], "GET", `/groups/${group}/rounds`);
+  const step = async (n: number) =>
+    (await w.call(order[1], "GET", `/rounds/${round_id}/result`)).steps[n];
+  const files = w.files.size;
+  await w.fails(404, friend, "DELETE", `/posts/${post.id}`);
+  await w.call(friend, "PUT", `/posts/${post.id}/like`);
+  await w.call(order[0], "DELETE", `/posts/${post.id}`, { expect: 204 });
+  eq((await pageOf(w, order[0], order[0])).posts, []);
+  assert((await step(0)).drawing_url);
+  eq(w.files.size, files);
+
+  const [other] = (await pageOf(w, order[1], order[1])).posts;
+  await w.call(order[1], "DELETE", `/posts/${other.id}?everywhere=1`, { expect: 204 });
+  eq([(await step(1)).drawing_url, (await step(1)).text], [null, "지운 그림이에요"]);
+  eq(w.files.size, files - 2);
+});
+
+scenario("게임에서 그린 그림도 끝나면 올라가고 그룹에서 지울 수 있다", async (w) => {
+  const { group, users } = await w.group(3);
+  await addGamePrompts(sql, "BATTLE");
+  await w.call(users[0], "PUT", `/groups/${group}/games`, {
+    json: { games: ["BATTLE"], ai_judge: false },
+  });
+  w.now = new Date("2026-12-29T09:00:00+09:00");
+  await w.runGames();
+  const { games } = await w.call(users[0], "GET", `/groups/${group}/games`);
+  const game = games[0].session.session_id;
+  for (const u of users) {
+    await w.call(u, "POST", `/games/${game}/start`);
+    await w.call(u, "POST", `/games/${game}/drawing`, { form: png().form });
+  }
+  eq((await pageOf(w, users[0], users[0])).posts, []); // 투표 중
+  await w.runGames(24 * 60);
+  const [post] = (await pageOf(w, users[0], users[0])).posts;
+  eq([post.kind, post.mode], ["GAME", "BATTLE"]);
+  await w.call(users[0], "DELETE", `/posts/${post.id}?everywhere=1`, { expect: 204 });
+  const { entries } = (await w.call(users[1], "GET", `/games/${game}`)).result;
+  eq(entries.filter((e: { drawing_url: string }) => !e.drawing_url).length, 1);
+});

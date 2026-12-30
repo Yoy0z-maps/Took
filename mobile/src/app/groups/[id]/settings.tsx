@@ -83,7 +83,7 @@ export default function GroupSettings() {
       <Card>
         <Note>{t.settings.members(group.members.length)}</Note>
         {group.members.map((member, i) => (
-          <PersonRow key={member.user_id} person={member} index={i}>
+          <PersonRow key={member.user_id} person={member} index={i} onPress={() => router.push({ pathname: '/people/[id]', params: { id: member.user_id } })}>
             {member.user_id === group.owner_id ? t.settings.owner : owner ? <TextButton label={t.settings.kick} disabled={busy} onPress={() => kick(member)} /> : null}
           </PersonRow>
         ))}
@@ -96,7 +96,7 @@ export default function GroupSettings() {
         onPress={() =>
           ask(t.settings.askLeave, t.settings.leaveMeans, t.settings.leaveYes, async () => {
             await api.removeMember(id, profile!.user_id);
-            router.dismissTo('/');
+            router.dismissTo('/groups');
           })
         }
       />

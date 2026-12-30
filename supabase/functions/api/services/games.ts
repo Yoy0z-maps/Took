@@ -269,6 +269,7 @@ async function close(
     update game_sessions set status = ${completed ? "COMPLETED" : "INCOMPLETE"},
       closed_at = ${now}, liar_caught = ${caught}
     where id = ${session.id}`;
+  await db`select post_drawings(null, ${session.id})`;
   if (!completed) return;
   for (const userId of await activeMemberIds(db, session.group_id)) {
     await notify(db, {

@@ -145,6 +145,8 @@ export function Drawing({ path, label }: { path: string; label: string }) {
     <Image
       accessibilityLabel={label}
       source={{ uri: fullUrl(path), headers: { Authorization: `Bearer ${token}` } }}
+      // 여러 장을 작게 늘어놓아도 메모리를 적게 쓰도록 Android가 보이는 크기로 읽게 한다.
+      resizeMethod="resize"
       style={styles.drawing}
     />
   );
