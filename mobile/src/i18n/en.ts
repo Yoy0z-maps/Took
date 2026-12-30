@@ -153,6 +153,9 @@ export const en: Texts = {
   },
   comments: {
     title: 'Comments',
+    like: 'Like',
+    likes: (n) => s(n, 'like'),
+    all: (n) => `See all ${s(n, 'comment')}`,
     count: (n) => s(n, 'comment'),
     empty: 'Be the first to comment.',
     placeholder: 'Write a comment',
@@ -161,7 +164,10 @@ export const en: Texts = {
     remove: 'Delete',
     removeMine: 'Delete my comment',
   },
-  book: { back: 'Back', next: 'Next', restart: 'Start over', page: (n, all) => `Page ${n} of ${all}` },
+  book: {
+    hint: 'Swipe sideways to see how it turned out',
+    page: (n, all) => `Page ${n} of ${all}`,
+  },
   profile: {
     pick: 'Choose a photo',
     changing: 'Changing…',

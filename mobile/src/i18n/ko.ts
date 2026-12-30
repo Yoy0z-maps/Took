@@ -150,6 +150,9 @@ export const ko = {
   },
   comments: {
     title: '댓글',
+    like: '좋아요',
+    likes: (n: number) => `좋아요 ${n}개`,
+    all: (n: number) => `댓글 ${n}개 모두 보기`,
     count: (n: number) => `댓글 ${n}`,
     empty: '첫 댓글을 남겨 보세요.',
     placeholder: '댓글을 적어 주세요',
@@ -159,9 +162,7 @@ export const ko = {
     removeMine: '내 댓글 지우기',
   },
   book: {
-    back: '이전 장',
-    next: '다음 장',
-    restart: '처음부터',
+    hint: '옆으로 넘겨서 결과를 확인해 보세요',
     page: (n: number, all: number) => `${all}장 중 ${n}장`,
   },
   profile: {

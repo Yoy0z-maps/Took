@@ -1,8 +1,11 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState, type ComponentRef, type Ref } from 'react';
 import {
   ActivityIndicator,
+  Dimensions,
   Image,
+  Keyboard,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -23,9 +26,25 @@ interface ScreenProps extends PropsWithChildren {
   refreshing?: boolean;
 }
 
+/** Android에서 키보드가 가리는 높이. 이만큼 줄이면 스크롤이 알아서 입력칸을 보여 준다. iOS는 ScrollView가 처리한다. */
+function useKeyboardSpace() {
+  const [space, setSpace] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setSpace(Math.max(0, Dimensions.get('screen').height - e.endCoordinates.screenY)));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setSpace(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return space;
+}
+
 export function Screen({ children, onRefresh, refreshing = false }: ScreenProps) {
+  const keyboard = useKeyboardSpace();
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingBottom: keyboard }]}>
       <Paper />
       <ScrollView
         automaticallyAdjustKeyboardInsets
@@ -102,7 +121,7 @@ export function TextButton({ label, onPress, disabled = false }: { label: string
   );
 }
 
-export const Field = (props: TextInputProps) => (
+export const Field = (props: TextInputProps & { ref?: Ref<ComponentRef<typeof TextInput>> }) => (
   <SketchBox lineWidth={1.4} radius={14}>
     <TextInput placeholderTextColor="#BDB2A3" style={styles.field} {...props} />
   </SketchBox>

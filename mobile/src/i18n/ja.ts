@@ -151,6 +151,9 @@ export const ja: Texts = {
   },
   comments: {
     title: 'コメント',
+    like: 'いいね',
+    likes: (n) => `いいね${n}件`,
+    all: (n) => `コメント${n}件をすべて見る`,
     count: (n) => `コメント${n}件`,
     empty: '最初のコメントを書いてみよう。',
     placeholder: 'コメントを書く',
@@ -159,7 +162,10 @@ export const ja: Texts = {
     remove: '削除',
     removeMine: '自分のコメントを削除',
   },
-  book: { back: '前へ', next: '次へ', restart: '最初から', page: (n, all) => `${all}枚中${n}枚目` },
+  book: {
+    hint: '横にめくって結果を見てみよう',
+    page: (n, all) => `${all}枚中${n}枚目`,
+  },
   profile: {
     pick: '写真を選ぶ',
     changing: '変えています…',

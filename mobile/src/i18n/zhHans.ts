@@ -151,6 +151,9 @@ export const zhHans: Texts = {
   },
   comments: {
     title: '评论',
+    like: '点赞',
+    likes: (n) => `${n}个赞`,
+    all: (n) => `查看全部${n}条评论`,
     count: (n) => `${n}条评论`,
     empty: '来写第一条评论吧。',
     placeholder: '写评论',
@@ -159,7 +162,10 @@ export const zhHans: Texts = {
     remove: '删除',
     removeMine: '删除我的评论',
   },
-  book: { back: '上一页', next: '下一页', restart: '从头看', page: (n, all) => `第${n}页，共${all}页` },
+  book: {
+    hint: '左右滑动，看看结果吧',
+    page: (n, all) => `第${n}页，共${all}页`,
+  },
   profile: {
     pick: '选择照片',
     changing: '正在更换…',

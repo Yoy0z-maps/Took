@@ -88,6 +88,9 @@ export interface Comment extends Profile {
   created_at: string;
 }
 export interface Result extends Omit<PastRound, 'comment_count'> {
+  /** 예전 서버는 좋아요를 주지 않는다. */
+  like_count?: number;
+  liked?: boolean;
   steps: { nickname: string; role: Role; text: string | null; drawing_url: string | null }[];
 }
 
@@ -167,6 +170,9 @@ export const api = {
   nudge: (id: string) => json<{ next_available_at: string }>('POST', `/groups/${id}/nudge`),
   sitOut: (id: string) => json<{ rest_until: string | null }>('POST', `/groups/${id}/sit-out`),
   rotateCode: (id: string) => json<Group>('POST', `/groups/${id}/join-code`),
+  setLike: async (roundId: string, on: boolean) => {
+    await send(on ? 'PUT' : 'DELETE', `/api/v1/rounds/${roundId}/like`);
+  },
   comments: (roundId: string) => json<Comment[]>('GET', `/rounds/${roundId}/comments`),
   addComment: async (roundId: string, id: string, text: string) => {
     await send('PUT', `/api/v1/rounds/${roundId}/comments/${id}`, { text });

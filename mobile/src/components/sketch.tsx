@@ -138,6 +138,20 @@ export function Spiral({ width, scale = 1 }: { width: number; scale?: number }) 
   );
 }
 
+/** 스케치북 왼쪽의 스프링. 폭은 SPIRAL_HEIGHT다. */
+export function SideSpiral({ height }: { height: number }) {
+  return (
+    <Svg width={SPIRAL_HEIGHT} height={height} pointerEvents="none">
+      {ringXs(height).map((y) => (
+        <G key={y} transform={`translate(0 ${y}) rotate(-90)`}>
+          <Circle cx={0} cy={22} r={4} fill={INK} fillOpacity={0.75} />
+          <Path d={RING} fill="none" stroke={RING_COLOR} strokeWidth={2.4} strokeLinecap="round" />
+        </G>
+      ))}
+    </Svg>
+  );
+}
+
 /** 스프링이 달린 스케치북 한 장. 그림을 그리거나 보여 주는 곳은 모두 이것을 쓴다. */
 export function SketchPage({ children, scale = 1, style }: PropsWithChildren<{ scale?: number; style?: StyleProp<ViewStyle> }>) {
   const { width, view } = useSize();
@@ -156,6 +170,8 @@ export const DOODLES = {
   heart: 'M20 35 C2 22 3 7 13 7 C18 7 20 12 20 14 C21 11 24 6 29 7 C39 9 36 23 20 35 Z',
   cloud: 'M10 30 C1 30 2 19 10 19 C10 9 24 7 26 16 C36 13 40 29 30 30 Z',
   pencil: 'M7 33 L9 24 L28 5 L35 12 L16 31 Z M9 24 L16 31 M24 9 L31 16',
+  thumb: 'M14 18 L20 5 C24 4 26 7 25 11 L24 16 L33 16 C36 17 36 20 34 22 C36 24 35 27 33 28 C34 31 32 33 30 33 C30 35 28 36 26 36 L18 36 L14 34 Z M5 18 L14 18 L14 35 L5 35 Z',
+  bubble: 'M20 6 C31 6 37 12 37 19 C37 27 30 32 20 32 C18 32 16 32 14 31 L6 36 L8 28 C5 26 3 23 3 19 C3 12 9 6 20 6 Z',
   wave: 'M3 22 C8 10 12 10 15 21 C18 32 22 32 25 21 C28 10 32 11 37 20',
 } as const;
 

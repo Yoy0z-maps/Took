@@ -152,6 +152,9 @@ export const zhHant: Texts = {
   },
   comments: {
     title: '留言',
+    like: '按讚',
+    likes: (n) => `${n}個讚`,
+    all: (n) => `查看全部${n}則留言`,
     count: (n) => `${n}則留言`,
     empty: '來留第一則言吧。',
     placeholder: '寫留言',
@@ -160,7 +163,10 @@ export const zhHant: Texts = {
     remove: '刪除',
     removeMine: '刪除我的留言',
   },
-  book: { back: '上一頁', next: '下一頁', restart: '從頭看', page: (n, all) => `第${n}頁，共${all}頁` },
+  book: {
+    hint: '左右滑動，看看結果吧',
+    page: (n, all) => `第${n}頁，共${all}頁`,
+  },
   profile: {
     pick: '選擇照片',
     changing: '更換中…',

@@ -10,5 +10,3 @@ export const clock = (iso: string) => new Date(iso).toLocaleTimeString(locale, {
 
 /** "2026-12-29" → "12월 29일" */
 export const dayLabel = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
-
-export const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();

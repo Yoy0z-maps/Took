@@ -3,11 +3,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PersonRow } from '@/components/Avatars';
 import { GamesToday } from '@/components/GamesToday';
+import { RelayResult } from '@/components/RelayResult';
 import { Crayon, Doodle } from '@/components/sketch';
 import { Body, Button, Card, Loading, Note, Problem, Row, Screen, TextButton, Title, useAction } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, type Group, type PastRound, type Round, type Step } from '@/lib/api';
-import { isToday, time } from '@/lib/time';
+import { time } from '@/lib/time';
 import { useLoad } from '@/lib/useLoad';
 import { refreshWidget, showInWidget } from '@/lib/widgetSync';
 import { CRAYON, HAND, INK } from '@/theme';
@@ -27,7 +28,10 @@ export default function GroupScreen() {
       api.games(id).catch(() => null),
     ]);
     showInWidget(id);
-    return { group, round, history, games };
+    // 다음 릴레이가 시작되기 전까지는 방금 끝난 릴레이를 지난 릴레이로 보내지 않고 여기서 보여 준다.
+    // 못 불러오면 지난 릴레이 목록에 남긴다.
+    const finished = !round && history[0] ? await api.result(history[0].round_id).catch(() => null) : null;
+    return { group, round, history, games, finished };
   }, [id]);
   const { data, error, reload, refresh, refreshing } = useLoad(load);
 
@@ -56,7 +60,8 @@ export default function GroupScreen() {
       <Loading />
     );
   }
-  const { group, round, history, games } = data;
+  const { group, round, history, games, finished } = data;
+  const past = history.filter((h) => h.round_id !== finished?.round_id);
   const mine = round?.my_turn;
   const active = round?.steps.find((s) => s.status === 'ACTIVE');
   const me = round?.steps.find((s) => s.user_id === (mine?.status === 'ACTIVE' ? active?.user_id : null));
@@ -101,6 +106,7 @@ export default function GroupScreen() {
       </View>
       <Problem error={error} onRetry={reload} />
       <Today group={group} round={round} last={history[0]} />
+      {finished ? <RelayResult key={finished.round_id} result={finished} onChange={reload} /> : null}
       {round ? (
         <Card>
           <Note>{t.group.now}</Note>
@@ -128,13 +134,13 @@ export default function GroupScreen() {
         </Card>
       ) : null}
       {games ? <GamesToday groupId={id} games={games} /> : null}
-      {history.length ? <Title>{t.group.past}</Title> : null}
-      {history.map((past) => (
+      {past.length ? <Title>{t.group.past}</Title> : null}
+      {past.map((one) => (
         <Row
-          key={past.round_id}
-          title={`${past.prompt_seq}. ${past.prompt}`}
-          detail={[past.guessed_correctly ? t.group.guessed : t.group.missed, past.comment_count ? t.group.comments(past.comment_count) : ''].filter(Boolean).join(' · ')}
-          onPress={() => router.push({ pathname: '/rounds/[id]', params: { id: past.round_id } })}
+          key={one.round_id}
+          title={`${one.prompt_seq}. ${one.prompt}`}
+          detail={[one.guessed_correctly ? t.group.guessed : t.group.missed, one.comment_count ? t.group.comments(one.comment_count) : ''].filter(Boolean).join(' · ')}
+          onPress={() => router.push({ pathname: '/rounds/[id]', params: { id: one.round_id } })}
         />
       ))}
     </Screen>
@@ -158,13 +164,16 @@ function Today({ group, round, last }: { group: Group; round: Round | null; last
     );
   }
   const next = group.next_open_at ? t.group.next(time(group.next_open_at)) : '';
-  if (last && isToday(last.closed_at)) {
+  if (last) {
     return (
-      <Card>
-        <Note>{t.group.todayDone}</Note>
-        <Title>{last.prompt}</Title>
-        <Body>{next}</Body>
-      </Card>
+      <>
+        {next ? null : <Invite group={group} />}
+        <Card>
+          <Note>{t.group.todayDone}</Note>
+          <Title>{last.prompt}</Title>
+          {next ? <Body>{next}</Body> : null}
+        </Card>
+      </>
     );
   }
   if (next) {
@@ -176,6 +185,11 @@ function Today({ group, round, last }: { group: Group; round: Round | null; last
       </Card>
     );
   }
+  return <Invite group={group} />;
+}
+
+/** 함께할 사람이 모자라 다음 릴레이가 열리지 않는다. */
+function Invite({ group }: { group: Group }) {
   return (
     <Card>
       <Title>{t.group.invite}</Title>
