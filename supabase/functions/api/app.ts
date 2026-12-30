@@ -15,6 +15,7 @@ import * as accounts from "./services/accounts.ts";
 import { runNextJob } from "./services/aiJobs.ts";
 import * as avatars from "./services/avatars.ts";
 import * as comments from "./services/comments.ts";
+import { setLike } from "./services/likes.ts";
 import { stockPrompts } from "./services/gamePrompts.ts";
 import * as gameReview from "./services/gameReview.ts";
 import * as games from "./services/games.ts";
@@ -212,6 +213,14 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
       c.json(await viewing.result(sql, c.get("userId"), id(c, "round"), c.get("language"))),
   );
 
+  v1.put("/rounds/:round/like", async (c) => {
+    await setLike(sql, c.get("userId"), id(c, "round"), true, now());
+    return c.body(null, 204);
+  });
+  v1.delete("/rounds/:round/like", async (c) => {
+    await setLike(sql, c.get("userId"), id(c, "round"), false, now());
+    return c.body(null, 204);
+  });
   v1.get(
     "/rounds/:round/comments",
     async (c) => c.json(await comments.listComments(sql, c.get("userId"), id(c, "round"))),

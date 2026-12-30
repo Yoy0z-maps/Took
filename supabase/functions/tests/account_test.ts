@@ -40,6 +40,7 @@ scenario("완성된 릴레이: 내 그림, 댓글, 사진, 로그인은 지우�
   for (const u of order.slice(0, 2)) {
     const path = `/rounds/${round}/comments/${crypto.randomUUID()}`;
     await w.call(u, "PUT", path, { expect: 204, json: { text: "하하" } });
+    await w.call(u, "PUT", `/rounds/${round}/like`, { expect: 204 });
   }
   await w.call(order[0], "PUT", "/me/avatar", png());
   const before = w.files.size;
@@ -55,7 +56,8 @@ scenario("완성된 릴레이: 내 그림, 댓글, 사진, 로그인은 지우�
   eq((await sql`select 1 from device_tokens where user_id = ${order[0]}`).length, 0);
   eq((await sql`select 1 from notification_outbox where recipient_id = ${order[0]}`).length, 0);
 
-  const { steps } = await w.call(order[1], "GET", `/rounds/${round}/result`);
+  const { steps, like_count } = await w.call(order[1], "GET", `/rounds/${round}/result`);
+  eq(like_count, 1);
   eq([steps[0].nickname, steps[0].drawing_url, steps[0].text], [GONE, null, "지운 그림이에요"]);
   assert(steps[1].drawing_url && steps[1].nickname !== GONE);
   const comments = await w.call(order[1], "GET", `/rounds/${round}/comments`);

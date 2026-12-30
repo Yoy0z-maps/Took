@@ -144,11 +144,36 @@ scenario("완성된 릴레이에 댓글을 달고 내 것만 지운다", async (
   await w.fails(404, late, "PUT", `${path}/${crypto.randomUUID()}`, { json: { text: "안녕" } });
 });
 
-scenario("진행 중인 릴레이에는 댓글을 달 수 없다", async (w) => {
+scenario("완성된 릴레이에 좋아요를 한 번만 누르고 되돌린다", async (w) => {
+  const { users: [a, b], code, round } = await finished(w);
+  const like = (u: string, method = "PUT") =>
+    w.call(u, method, `/rounds/${round}/like`, { expect: 204 });
+  const seen = async (u: string) => {
+    const { like_count, liked } = await w.call(u, "GET", `/rounds/${round}/result`);
+    return [like_count, liked];
+  };
+  eq(await seen(a), [0, false]);
+  await like(a);
+  await like(a);
+  eq([await seen(a), await seen(b)], [[1, true], [1, false]]);
+  await like(b);
+  eq(await seen(a), [2, true]);
+  await like(a, "DELETE");
+  await like(a, "DELETE");
+  eq([await seen(a), await seen(b)], [[1, false], [1, true]]);
+  // 완성 뒤에 들어온 사람은 누를 수 없다.
+  w.now = new Date(w.now.getTime() + 1000);
+  const late = await w.user("늦은친구");
+  await w.call(late, "POST", "/groups/join", { json: { code } });
+  await w.fails(404, late, "PUT", `/rounds/${round}/like`);
+});
+
+scenario("진행 중인 릴레이에는 댓글이나 좋아요를 달 수 없다", async (w) => {
   const { group, users } = await w.group(2);
   await w.tick(21);
   const { round_id } = await w.current(group, users[0]);
   eq(await w.fails(409, users[0], "GET", `/rounds/${round_id}/comments`), "ROUND_NOT_FINISHED");
+  eq(await w.fails(409, users[0], "PUT", `/rounds/${round_id}/like`), "ROUND_NOT_FINISHED");
 });
 
 scenario("프로필 사진을 바꾸면 친구에게 보이고 예전 파일은 지운다", async (w) => {

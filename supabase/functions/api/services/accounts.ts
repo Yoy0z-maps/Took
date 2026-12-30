@@ -28,6 +28,7 @@ export async function deleteAccount(
     for (const { group_id } of groups) await removeMember(tx, userId, group_id, userId, now);
     await tx`delete from device_tokens where user_id = ${userId}`;
     await tx`delete from comments where user_id = ${userId}`;
+    await tx`delete from round_likes where user_id = ${userId}`;
     await tx`delete from nudges where sender_id = ${userId}`;
     await tx`delete from game_feedback where user_id = ${userId}`;
     // 내가 받은 알림과, 내 닉네임이 적힌 찌르기 알림

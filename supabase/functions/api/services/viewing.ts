@@ -226,8 +226,12 @@ export async function result(db: Db, userId: string, roundId: string, language: 
     select s.*, p.nickname, p.deleted_at is not null as gone, t.role from turns t
     join submissions s on s.turn_id = t.id join profiles p on p.id = t.user_id
     where t.round_id = ${roundId} order by t.position`;
+  const [likes] = await db<{ like_count: number; liked: boolean }[]>`
+    select count(*)::int as like_count, coalesce(bool_or(user_id = ${userId}), false) as liked
+    from round_likes where round_id = ${roundId}`;
   return {
     ...summary(round, language),
+    ...likes,
     steps: steps.map((s) => ({
       nickname: s.gone ? GONE_NAME[language] : s.nickname,
       role: s.role,
