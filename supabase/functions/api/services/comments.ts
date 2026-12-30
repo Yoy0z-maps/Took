@@ -4,6 +4,7 @@ import { collapse, lengthOf } from "../domain/text.ts";
 import { conflict, invalid, notFound } from "../errors.ts";
 import { ERRORS, fill } from "../i18n.ts";
 import { blockedEitherWay } from "./blocks.ts";
+import { requireCleanText } from "./filter.ts";
 import { reportedByMe } from "./hidden.ts";
 import { requireResult } from "./viewing.ts";
 
@@ -35,6 +36,7 @@ export async function addComment(
   if (!body || lengthOf(body) > MAX_LENGTH) {
     throw invalid(fill(ERRORS.TEXT_LENGTH, { max: MAX_LENGTH }));
   }
+  requireCleanText(body);
   const [{ count }] = await db<{ count: number }[]>`
     select count(*)::int as count from comments where round_id = ${roundId}`;
   if (count >= MAX_PER_ROUND) throw conflict("TOO_MANY_COMMENTS", ERRORS.TOO_MANY_COMMENTS);

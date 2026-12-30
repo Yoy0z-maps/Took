@@ -12,6 +12,7 @@ import { sha256 } from "../hash.ts";
 import type { DrawingStore } from "../storage.ts";
 import { lockGroup, requireMember } from "./access.ts";
 import { hasBlocked } from "./blocks.ts";
+import { requireCleanText } from "./filter.ts";
 import { AI_NOTICE_VERSION } from "./groups.ts";
 import { activateNext, completeRound, getSubmission, notify } from "./rounds.ts";
 
@@ -110,6 +111,9 @@ export async function submit(
     ]);
   } else {
     if (!text || lengthOf(text) > 40) throw invalid(fill(ERRORS.TEXT_LENGTH, { max: 40 }));
+    // 제시어에 우연히 거르는 말이 들어 있어도 정답은 막지 않는다.
+    const answers = answersOf(round.prompt_text, round.aliases, round.versions);
+    if (!isCorrect(text, answers)) requireCleanText(text);
   }
   await db`
     insert into submissions

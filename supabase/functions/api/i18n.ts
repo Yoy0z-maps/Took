@@ -331,6 +331,13 @@ export const ERRORS = {
     "zh-Hant": "只能送出 8 位元 RGB 或 RGBA 的 PNG。",
   },
   EMPTY_DRAWING: EMPTY,
+  BLOCKED_TEXT: {
+    ko: "욕설이나 성적인 말, 혐오 표현이 들어 있어요. 고쳐서 다시 보내 주세요.",
+    en: "This contains offensive or sexual language. Please change it and try again.",
+    ja: "悪口や性的な言葉、差別的な表現が含まれています。直してからもう一度送ってください。",
+    "zh-Hans": "内容包含脏话、色情或歧视性词语，请修改后再试。",
+    "zh-Hant": "內容包含髒話、色情或歧視性字眼，請修改後再試一次。",
+  },
   BAD_STROKES: {
     ko: "그림 형식이 올바르지 않아요.",
     en: "Something was wrong with that drawing.",

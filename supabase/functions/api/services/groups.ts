@@ -5,6 +5,7 @@ import { commonPromptSeq, DEFAULT_ZONE, isZone } from "../domain/schedule.ts";
 import { collapse, lengthOf } from "../domain/text.ts";
 import { conflict, DomainError, invalid, notFound } from "../errors.ts";
 import { ERRORS, fill, type Language, type Texts } from "../i18n.ts";
+import { requireCleanText } from "./filter.ts";
 import { leaveGames } from "./games.ts";
 import { activeMemberIds, getMember, lockGroup, requireMember } from "./access.ts";
 import { currentRound, dropParticipant, scheduleNext } from "./rounds.ts";
@@ -17,6 +18,7 @@ export const AI_NOTICE_VERSION = 2;
 export function cleanName(value: unknown, limit: number, message: Texts): string {
   const name = typeof value === "string" ? collapse(value) : "";
   if (!name || lengthOf(name) > limit) throw invalid(fill(message, { max: limit }));
+  requireCleanText(name);
   return name;
 }
 

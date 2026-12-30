@@ -10,6 +10,7 @@ import { ERRORS, fill, type Language } from "../i18n.ts";
 import type { DrawingStore } from "../storage.ts";
 import { blockedByMe, blockedEitherWay, hasBlocked } from "./blocks.ts";
 import { eraseGameDrawing, eraseRelayWork } from "./erase.ts";
+import { requireCleanText } from "./filter.ts";
 import { friendCount, friendIds, relationOf, requireFriend, tellPerson } from "./friends.ts";
 import { requireProfile } from "./groups.ts";
 import { reportedByMe } from "./hidden.ts";
@@ -267,6 +268,9 @@ export async function highlight(db: Db, me: string, id: string, on: unknown, now
     where id = ${id}`;
 }
 
+const requireCleanDecorations = (decorations: Decoration[]) =>
+  decorations.forEach((d) => d.kind === "TEXT" && requireCleanText(d.text));
+
 /** 스토리나 하이라이트에 붙인 것을 통째로 바꾼다. */
 export async function decorate(
   db: Db,
@@ -277,6 +281,7 @@ export async function decorate(
 ) {
   const { kind } = await requireMine(db, me, id, now);
   if (kind !== "STORY") throw invalid(ERRORS.BAD_REQUEST);
+  requireCleanDecorations(decorations);
   await db`update posts set decorations = ${db.json(decorations as never)} where id = ${id}`;
 }
 
@@ -312,6 +317,7 @@ export async function addComment(
   if (!body || lengthOf(body) > MAX_COMMENT) {
     throw invalid(fill(ERRORS.TEXT_LENGTH, { max: MAX_COMMENT }));
   }
+  requireCleanText(body);
   if (comment_count >= MAX_COMMENTS) throw conflict("TOO_MANY_COMMENTS", ERRORS.TOO_MANY_COMMENTS);
   await db`
     insert into post_comments (id, post_id, user_id, body, created_at)
@@ -371,6 +377,7 @@ export async function addStory(
   now: Date,
 ) {
   await requireProfile(db, me);
+  requireCleanDecorations(decorations);
   const expires_at = new Date(now.getTime() + STORY_HOURS * 3_600_000);
   const story = { id, user_id: me, kind: "STORY" as const, expires_at, decorations };
   await keep(db, store, drawing, story, now);
