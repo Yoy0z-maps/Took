@@ -189,7 +189,7 @@ export const zhHant: Texts = {
     age: '［必填］我已滿14歲',
     termsCheck: '［必填］我同意使用條款',
     /** 로그인 화면과 안내 화면에서 동의를 대신하는 문장. */
-    aiNotice: '繼續即表示你同意使用條款，並同意將你的畫和猜的答案傳送給 OpenAI（美國），供 Took AI 評分並過濾不當畫作。',
+    aiNotice: '繼續即表示你同意使用條款，並同意將你的畫、大頭貼和猜的答案傳送給 OpenAI（美國），供 Took AI 評分並過濾不當圖片。',
     terms: '使用條款',
     privacy: '隱私權政策',
   },

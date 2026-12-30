@@ -149,7 +149,7 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     return c.json({ apple_revoked: revoked });
   });
   v1.put("/me/avatar", async (c) => {
-    await avatars.setAvatar(sql, store, c.get("userId"), await uploadedFile(c));
+    await avatars.setAvatar(sql, store, c.get("userId"), await safeDrawing(c));
     return c.json(await groups.myAccount(sql, c.get("userId")));
   });
   v1.delete("/me/avatar", async (c) => {

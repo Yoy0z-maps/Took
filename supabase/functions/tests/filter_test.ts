@@ -87,6 +87,17 @@ scenario("부적절한 그림은 저장하지 않고, 고쳐서 다시 낼 수 �
   await w.play(group, first, { key: "same-key" });
 });
 
+scenario("부적절한 프로필 사진은 막고 쓰던 사진을 그대로 둔다", async (w) => {
+  const me = await w.user("가");
+  await agree(w, me);
+  const { avatar_id } = await w.call(me, "PUT", "/me/avatar", { form: png() });
+  const seen = flagAll(w);
+  eq(await w.fails(422, me, "PUT", "/me/avatar", { form: png() }), "BLOCKED_DRAWING");
+  eq(seen.length, 1);
+  eq((await w.call(me, "GET", "/me")).avatar_id, avatar_id);
+  eq([...w.files.keys()], [`avatars/${avatar_id}.png`]);
+});
+
 scenario("검사하지 못하면 그림을 받는다", async (w) => {
   const me = await w.user("가");
   await agree(w, me);

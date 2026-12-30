@@ -190,7 +190,7 @@ export const en: Texts = {
     age: "[Required] I'm 14 or older",
     termsCheck: '[Required] I agree to the Terms of Use',
     /** 로그인 화면과 안내 화면에서 동의를 대신하는 문장. */
-    aiNotice: 'By continuing, you agree to the Terms of Use and to your drawings and guesses being sent to OpenAI (US) so Took AI can review them and inappropriate drawings can be filtered out.',
+    aiNotice: 'By continuing, you agree to the Terms of Use and to your drawings, profile photo and guesses being sent to OpenAI (US) so Took AI can review drawings and guesses, and inappropriate images can be filtered out.',
     terms: 'Terms of Use',
     privacy: 'Privacy Policy',
   },
