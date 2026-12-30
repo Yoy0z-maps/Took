@@ -2,6 +2,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Comments } from '@/components/Comments';
+import { Decorations } from '@/components/Decorations';
+import { usePageSize } from '@/components/Decorator';
 import { PostBy } from '@/components/Posts';
 import { SketchPage } from '@/components/sketch';
 import { Body, Button, Drawing, Loading, Note, Problem, Screen, TextButton, useAction } from '@/components/ui';
@@ -19,6 +21,7 @@ export default function StoryScreen() {
     async () => (highlight ? (await api.person(userId)).highlights : ((await api.stories()).find((p) => p.user.user_id === userId)?.stories ?? [])),
     [userId, highlight],
   );
+  const size = usePageSize();
   const { data: stories, error, reload } = useLoad(load);
   // 새로 고쳐 앞의 것이 사라져도 보던 것을 계속 보도록 순서 대신 ID로 기억한다.
   const [at, setAt] = useState(highlight ?? null);
@@ -62,6 +65,7 @@ export default function StoryScreen() {
       <View>
         <SketchPage>
           <Drawing key={story.id} path={story.image_url} label={t.common.drawingBy(story.user.nickname)} />
+          <Decorations items={story.decorations} size={size} />
         </SketchPage>
         {/* 왼쪽 3분의 1은 이전, 나머지는 다음. */}
         <View style={styles.sides}>
@@ -94,6 +98,7 @@ function Story({ story, reload }: { story: Post; reload: () => Promise<void> }) 
       { text: yes, style: 'destructive', onPress: () => save(work) },
     ]);
   const over = story.expires_at !== null && new Date(story.expires_at).getTime() <= Date.now();
+  const decorate = (keep?: string) => router.push({ pathname: '/stories/decorate', params: { id: story.id, keep } });
   const drop = () => api.highlight(story.id, false);
 
   return (
@@ -106,11 +111,13 @@ function Story({ story, reload }: { story: Post; reload: () => Promise<void> }) 
             kind={story.highlighted ? 'plain' : 'main'}
             disabled={busy}
             onPress={() => {
-              if (!story.highlighted) save(() => api.highlight(story.id, true));
+              if (!story.highlighted) decorate('1');
               else if (over) ask(t.stories.askUnkeep, t.stories.unkeepMeans, t.stories.unkeep, drop);
               else save(drop);
             }}
           />
+          {/* 남길 때는 꾸미는 화면을 거치므로, 남긴 뒤에 고치거나 남기지 않고 꾸밀 때 쓴다. */}
+          <TextButton label={t.decorate.start} disabled={busy} onPress={() => decorate()} />
           <Problem error={error} />
         </>
       ) : null}

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { CommentSource } from '@/components/Comments';
 import { t } from '@/i18n';
 import { api, type Profile } from './api';
+import type { Decoration } from './decorations';
 import type { GameMode } from './games';
 
 /** 마이 페이지에 놓이는 그림 하나. 스토리와 친구가 그려 준 나도 같은 모양이다. */
@@ -15,6 +16,8 @@ export interface Post {
   user: Profile;
   drawn_by: { user_id: string; nickname: string } | null;
   image_url: string;
+  /** 스토리에 붙인 것. 예전 서버는 주지 않는다. */
+  decorations?: Decoration[];
   created_at: string;
   mine: boolean;
   /** 메인에도 보이는가. */

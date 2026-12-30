@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import type { Stroke } from '@/drawing/strokes';
 import { language, t, timeZone } from '@/i18n';
 import type { WidgetResponse } from '@/widget/content';
+import type { Decoration } from './decorations';
 import type { GameFeedback, GameMode, GameView, PastGame, TodayGames } from './games';
 import type { Friends, Notice, PersonPage, PersonStories, Post, Posts, Relation } from './social';
 import { supabase, SUPABASE_URL } from './supabase';
@@ -256,8 +257,13 @@ export const api = {
     await send('PUT', `/api/v1/people/${friend}/portraits/${id}`, pngForm(`portrait-${id}`, png));
   },
   stories: () => json<PersonStories[]>('GET', '/stories'),
-  addStory: async (id: string, png: Uint8Array) => {
-    await send('PUT', `/api/v1/stories/${id}`, pngForm(`story-${id}`, png));
+  addStory: async (id: string, png: Uint8Array, decorations: Decoration[]) => {
+    const form = pngForm(`story-${id}`, png);
+    if (decorations.length) form.append('decorations', JSON.stringify(decorations));
+    await send('PUT', `/api/v1/stories/${id}`, form);
+  },
+  decorate: async (id: string, decorations: Decoration[]) => {
+    await send('PUT', `/api/v1/posts/${id}/decorations`, { decorations });
   },
   post: (id: string) => json<Post>('GET', `/posts/${id}`),
   markSeen: async (id: string) => {

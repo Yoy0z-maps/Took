@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/Avatars';
+import { Decorations } from '@/components/Decorations';
 import { Doodle, SketchBox } from '@/components/sketch';
 import { Drawing, Note } from '@/components/ui';
 import { t } from '@/i18n';
@@ -74,6 +75,7 @@ export function Highlights({ userId, posts }: { userId: string; posts: Post[] })
             <SketchBox radius={SIZE / 2} style={styles.circle}>
               <View style={styles.cover}>
                 <Drawing path={post.image_url} label={t.stories.highlights} />
+                <Decorations items={post.decorations} size={SIZE - 10} />
               </View>
             </SketchBox>
           </Pressable>

@@ -81,6 +81,7 @@ function Navigation() {
         <Stack.Screen name="posts/[id]" options={{ title: t.titles.post }} />
         <Stack.Screen name="portraits" options={{ title: t.people.portraits }} />
         <Stack.Screen name="stories/[id]" options={{ title: '' }} />
+        <Stack.Screen name="stories/decorate" options={{ title: t.decorate.start, gestureEnabled: false }} />
         <Stack.Screen name="stories/new" options={{ title: t.stories.draw, gestureEnabled: false }} />
         <Stack.Screen name="notices" options={{ title: t.titles.notices }} />
         <Stack.Screen name="settings/index" options={{ title: t.common.settings }} />
