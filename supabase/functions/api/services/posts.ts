@@ -1,5 +1,6 @@
 // 마이 페이지, 메인, 스토리에 놓이는 그림. 누가 무엇을 볼 수 있는지는 모두 visibleTo가 정한다.
 import type { Db, Sql } from "../db.ts";
+import type { Drawing } from "../domain/drawing.ts";
 import type { Mode } from "../domain/games.ts";
 import { inLanguage, type Versions } from "../domain/versions.ts";
 import { collapse, lengthOf } from "../domain/text.ts";
@@ -12,6 +13,7 @@ import { requireProfile } from "./groups.ts";
 import { unreadNotices } from "./notices.ts";
 import type { Person } from "./viewing.ts";
 
+const STORY_HOURS = 24;
 const MAX_COMMENT = 200;
 const MAX_COMMENTS = 500;
 const MAX_LIST = 600;
@@ -211,6 +213,15 @@ export async function share(db: Db, me: string, id: string, on: unknown, now: Da
   await db`update posts set shared = ${on} where id = ${id}`;
 }
 
+/** 스토리를 하이라이트로 남기거나 내린다. 24시간이 지난 스토리는 내리면 사라진다. */
+export async function highlight(db: Db, me: string, id: string, on: unknown, now: Date) {
+  const { kind } = await requireMine(db, me, id, now);
+  if (typeof on !== "boolean" || kind !== "STORY") throw invalid(ERRORS.BAD_REQUEST);
+  await db`
+    update posts set highlighted_at = ${on ? db`coalesce(highlighted_at, ${now})` : null}
+    where id = ${id}`;
+}
+
 export async function like(db: Db, me: string, id: string, on: boolean, now: Date) {
   await visible(db, me, id, now);
   if (on) {
@@ -258,6 +269,66 @@ export async function removeComment(db: Db, me: string, commentId: string) {
   if (!removed.length) throw notFound();
 }
 
+/** 앱이 만든 ID로 그림을 한 번만 저장한다. 다시 보낸 것이면 false. */
+async function keep(
+  db: Db,
+  store: DrawingStore,
+  drawing: Drawing,
+  post: { id: string; user_id: string; kind: Kind; drawn_by?: string; expires_at?: Date },
+  now: Date,
+): Promise<boolean> {
+  // 파일 이름은 서버가 정해, 남의 그림 ID를 알아도 그 파일을 덮어쓸 수 없다.
+  const image_key = `${post.kind.toLowerCase()}s/${crypto.randomUUID()}.png`;
+  const [taken] = await db`select 1 from posts where id = ${post.id}`;
+  if (taken) return false;
+  await store.put(image_key, drawing.original);
+  const added = await db`
+    insert into posts ${db({ ...post, image_key, created_at: now })}
+    on conflict (id) do nothing returning id`;
+  if (!added.length) await store.remove(image_key);
+  return added.length > 0;
+}
+
+export async function addStory(
+  db: Db,
+  store: DrawingStore,
+  me: string,
+  id: string,
+  drawing: Drawing,
+  now: Date,
+) {
+  await requireProfile(db, me);
+  const expires_at = new Date(now.getTime() + STORY_HOURS * 3_600_000);
+  await keep(db, store, drawing, { id, user_id: me, kind: "STORY", expires_at }, now);
+}
+
+export async function markSeen(db: Db, me: string, id: string, now: Date) {
+  const { user_id, kind } = await visible(db, me, id, now);
+  if (user_id === me || kind !== "STORY") return;
+  await db`
+    insert into story_views (post_id, user_id, created_at) values (${id}, ${me}, ${now})
+    on conflict do nothing`;
+}
+
+/** 지금 볼 수 있는 스토리를 사람마다 묶는다. 내 것, 아직 안 본 친구, 다 본 친구 순서다. */
+export async function stories(db: Db, me: string, now: Date, language: Language) {
+  const rows = await select(
+    db,
+    me,
+    db`p.kind = 'STORY' and p.expires_at > ${now} and ${visibleTo(db, me, now)}`,
+    db`order by p.created_at, p.id`,
+  );
+  const byPerson = Map.groupBy(rows, (r) => r.user_id);
+  const rank = (g: { user: Person; seen: boolean }) => g.user.user_id === me ? 0 : g.seen ? 2 : 1;
+  return [...byPerson.values()].map((all) => {
+    const items = all.map((r) => view(r, me, language));
+    return { user: items[0].user, seen: items.every((s) => s.seen), stories: items };
+  }).sort((a, b) =>
+    rank(a) - rank(b) ||
+    b.stories.at(-1)!.created_at.getTime() - a.stories.at(-1)!.created_at.getTime()
+  );
+}
+
 /** 내 페이지의 그림을 지운다. everywhere면 그룹의 기록에서도 지운다. 되돌릴 수 없다. */
 export async function removePost(
   sql: Sql,
@@ -276,6 +347,19 @@ export async function removePost(
   if (everywhere && turn_id) await eraseRelayWork(sql, store, turn_id);
   if (everywhere && submission_id) await eraseGameDrawing(sql, store, submission_id);
   await sql`delete from posts where id = ${id}`;
+}
+
+/**
+ * 하이라이트로 남기지 않은 지난해 스토리를 파일까지 지운다. 해는 한국 시간으로 바뀐다.
+ * 24시간이 지난 올해 스토리는 아무에게도 보이지 않고 서버에만 남는다.
+ */
+export async function clearStories(sql: Sql, store: DrawingStore, now: Date): Promise<number> {
+  const rows = await sql<{ id: string; image_key: string }[]>`
+    select id, image_key from posts
+    where kind = 'STORY' and highlighted_at is null and expires_at <= ${now}
+      and created_at < date_trunc('year', ${now}::timestamptz, 'Asia/Seoul')
+    limit 200`;
+  return await erasePosts(sql, store, rows);
 }
 
 /** 이 사람이 올린 그림, 받은 그림, 친구에게 그려 준 그림을 모두 지운다. */

@@ -4,7 +4,7 @@ import type { Stroke } from '@/drawing/strokes';
 import { language, t, timeZone } from '@/i18n';
 import type { WidgetResponse } from '@/widget/content';
 import type { GameFeedback, GameMode, GameView, PastGame, TodayGames } from './games';
-import type { Friends, Notice, PersonPage, Post, Posts, Relation } from './social';
+import type { Friends, Notice, PersonPage, PersonStories, Post, Posts, Relation } from './social';
 import { supabase, SUPABASE_URL } from './supabase';
 
 /** HINT와 DESCRIBE는 예전 릴레이의 기록에만 남아 있다. */
@@ -219,8 +219,19 @@ export const api = {
   feed: (limit: number) => json<Posts>('GET', `/feed?limit=${limit}`),
   person: (id: string) => json<PersonPage>('GET', `/people/${id}`),
   postsOf: (id: string, limit: number) => json<Posts>('GET', `/people/${id}/posts?limit=${limit}`),
+  stories: () => json<PersonStories[]>('GET', '/stories'),
+  // 그림의 ID는 앱이 만든다. 다시 보내도 하나만 남는다.
+  addStory: async (id: string, png: Uint8Array) => {
+    await send('PUT', `/api/v1/stories/${id}`, pngForm(`story-${id}`, png));
+  },
   post: (id: string) => json<Post>('GET', `/posts/${id}`),
+  markSeen: async (id: string) => {
+    await send('PUT', `/api/v1/posts/${id}/seen`);
+  },
   sharePost: (id: string, on: boolean) => json<Post>('PUT', `/posts/${id}/share`, { on }),
+  highlight: async (id: string, on: boolean) => {
+    await send('PUT', `/api/v1/posts/${id}/highlight`, { on });
+  },
   likePost: (id: string, on: boolean) => json<Post>(on ? 'PUT' : 'DELETE', `/posts/${id}/like`),
   removePost: async (id: string, everywhere = false) => {
     await send('DELETE', `/api/v1/posts/${id}${everywhere ? '?everywhere=1' : ''}`);

@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/Avatars';
 import { PostGrid } from '@/components/Posts';
 import { Doodle, type DOODLES } from '@/components/sketch';
+import { Highlights } from '@/components/Stories';
 import { Button, Card, Loading, Note, Problem, Row, Screen, TextButton, Title, useAction } from '@/components/ui';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
@@ -53,6 +54,7 @@ export function PersonPage({ userId }: { userId: string }) {
       </View>
       {mine?.requests ? <Row title={t.friends.received} detail={t.friends.receivedCount(mine.requests)} onPress={() => router.push('/friends')} /> : null}
       {open ? null : <Friendship person={person} reload={reload} />}
+      <Highlights userId={userId} posts={person.highlights} />
       {open && !drawings.posts.length ? <Note>{mine ? t.people.myEmpty : t.people.empty}</Note> : null}
       <PostGrid posts={drawings.posts} />
       {drawings.more ? <TextButton label={t.feed.more} onPress={() => setLimit(limit + PAGE)} /> : null}

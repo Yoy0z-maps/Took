@@ -378,6 +378,21 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
         await posts.postsOf(sql, me(c), id(c, "user"), now(), c.get("language"), limit(c)),
       ),
   );
+  v1.get(
+    "/stories",
+    async (c) => c.json(await posts.stories(sql, me(c), now(), c.get("language"))),
+  );
+  // 그림의 ID는 앱이 만들어 보낸다. 다시 보내도 하나만 남는다.
+  v1.put("/stories/:post", async (c) => {
+    const post = id(c, "post");
+    const drawing = processDrawing(await uploadedFile(c));
+    await posts.addStory(sql, store, me(c), post, drawing, now());
+    return c.body(null, 204);
+  });
+  v1.put("/posts/:post/seen", async (c) => {
+    await posts.markSeen(sql, me(c), id(c, "post"), now());
+    return c.body(null, 204);
+  });
   const postView = async (c: Context<Env>) =>
     c.json(await posts.post(sql, me(c), id(c, "post"), now(), c.get("language")));
   v1.get("/posts/:post", postView);
@@ -389,6 +404,10 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   v1.put("/posts/:post/share", async (c) => {
     await posts.share(sql, me(c), id(c, "post"), (await body(c)).on, now());
     return await postView(c);
+  });
+  v1.put("/posts/:post/highlight", async (c) => {
+    await posts.highlight(sql, me(c), id(c, "post"), (await body(c)).on, now());
+    return c.body(null, 204);
   });
   v1.put("/posts/:post/like", async (c) => {
     await posts.like(sql, me(c), id(c, "post"), true, now());
@@ -475,6 +494,9 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   });
   internal.post("/erase-accounts", async (c) => {
     return c.json({ erased: await accounts.eraseAccounts(sql, store, deps.deleteLogin, now()) });
+  });
+  internal.post("/clear-stories", async (c) => {
+    return c.json({ cleared: await posts.clearStories(sql, store, now()) });
   });
   internal.post("/generate-prompts", async (c) => {
     const week = await generateWeek(sql, deps.askLlm, now());

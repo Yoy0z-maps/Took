@@ -21,6 +21,11 @@ const befriend = async (w: World, a: string, b: string) => {
 };
 const pageOf = (w: World, viewer: string, owner: string) =>
   w.call(viewer, "GET", `/people/${owner}/posts`);
+const story = async (w: World, user: string) => {
+  const id = crypto.randomUUID();
+  await w.call(user, "PUT", `/stories/${id}`, png());
+  return id;
+};
 const hours = (w: World, n: number) => w.now = new Date(w.now.getTime() + n * 3_600_000);
 
 /** 셋이 끝낸 릴레이. 앞의 두 사람이 그렸고, 첫 사람은 그룹 밖의 친구가 있다. */
@@ -198,6 +203,62 @@ scenario("게임에서 그린 그림도 끝나면 올라가고 그룹에서 지�
   await w.call(users[0], "DELETE", `/posts/${post.id}?everywhere=1`, { expect: 204 });
   const { entries } = (await w.call(users[1], "GET", `/games/${game}`)).result;
   eq(entries.filter((e: { drawing_url: string }) => !e.drawing_url).length, 1);
+});
+
+scenario("스토리는 24시간 보이고, 하이라이트로 남기면 페이지에 남는다", async (w) => {
+  const [a, b, c] = [await w.user("가"), await w.user("나"), await w.user("다")];
+  await befriend(w, a, b);
+  await befriend(w, b, c);
+  const [gone, kept] = [await story(w, a), await story(w, a)];
+  await w.call(a, "PUT", `/stories/${kept}`, png()); // 다시 보내도 하나
+  eq(w.files.size, 2);
+  await story(w, b);
+  const tray = async (u: string) => await w.call(u, "GET", "/stories");
+  eq((await tray(b)).map((t: { user: { user_id: string } }) => t.user.user_id), [b, a]);
+  eq((await tray(c)).length, 1); // 친구의 친구 것은 보이지 않는다
+  await w.fails(404, c, "GET", `/posts/${kept}/image`);
+
+  await w.call(b, "PUT", `/posts/${kept}/seen`, { expect: 204 });
+  eq((await tray(b))[1].seen, false);
+  await w.call(b, "PUT", `/posts/${gone}/seen`, { expect: 204 });
+  eq((await tray(b))[1].seen, true);
+  eq((await w.call(a, "GET", `/posts/${kept}`)).views, 1);
+  eq((await w.call(b, "GET", `/posts/${kept}`)).views, null);
+  const comment = `/posts/${kept}/comments/${crypto.randomUUID()}`;
+  await w.call(b, "PUT", comment, { json: { text: "하하" }, expect: 204 });
+  await w.fails(422, a, "PUT", `/posts/${kept}/share`, { json: { on: true } });
+
+  await w.fails(404, b, "PUT", `/posts/${kept}/highlight`, { json: { on: true } });
+  await w.call(a, "PUT", `/posts/${kept}/highlight`, { json: { on: true }, expect: 204 });
+  hours(w, 24);
+  eq(await tray(b), []);
+  await w.fails(404, a, "GET", `/posts/${gone}`);
+  eq((await w.call(b, "GET", `/people/${a}`)).highlights.map((s: { id: string }) => s.id), [kept]);
+  eq((await w.call(c, "GET", `/people/${a}`)).highlights, []);
+  eq((await w.call(b, "GET", `/posts/${kept}/comments`)).length, 1);
+  const clear = async () => (await (await w.internal("/clear-stories")).json()).cleared;
+  eq(await clear(), 0); // 해가 바뀌기 전에는 서버에 남는다
+  w.now = new Date("2027-01-01T00:00:00+09:00");
+  eq(await clear(), 2); // a의 것 하나와 b의 것
+  eq(w.files.size, 1);
+  await w.call(a, "PUT", `/posts/${kept}/highlight`, { json: { on: false }, expect: 204 });
+  eq((await w.call(b, "GET", `/people/${a}`)).highlights, []);
+  eq(await clear(), 1); // 지난해의 하이라이트를 내리면 지운다
+  eq(w.files.size, 0);
+});
+
+scenario("12월 31일에 올린 스토리는 새해에도 24시간을 채운 뒤에 지운다", async (w) => {
+  const a = await w.user("가");
+  w.now = new Date("2026-12-31T23:00:00+09:00");
+  const late = await story(w, a);
+  w.now = new Date("2027-01-01T00:30:00+09:00");
+  await story(w, a);
+  const clear = async () => (await (await w.internal("/clear-stories")).json()).cleared;
+  eq(await clear(), 0);
+  await w.call(a, "GET", `/posts/${late}`);
+  w.now = new Date("2027-01-03T00:00:00+09:00");
+  eq(await clear(), 1); // 새해에 올린 것은 다음 해까지 남는다
+  eq(await clear(), 0);
 });
 
 scenario("공지는 보는 사람의 언어로 보이고, 새로 올라온 것만 센다", async (w) => {

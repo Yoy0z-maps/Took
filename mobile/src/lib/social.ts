@@ -32,6 +32,11 @@ export interface Posts {
   posts: Post[];
   more: boolean;
 }
+export interface PersonStories {
+  user: Profile;
+  seen: boolean;
+  stories: Post[];
+}
 /** SENT: 내가 보낸 요청 / RECEIVED: 내가 받은 요청 */
 export type Relation = 'ME' | 'FRIENDS' | 'SENT' | 'RECEIVED' | 'NONE';
 export interface PersonPage extends Profile {
