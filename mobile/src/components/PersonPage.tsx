@@ -38,7 +38,7 @@ export function PersonPage({ userId }: { userId: string }) {
       {mine ? <Tabs.Screen options={{ headerRight: () => <MyButtons /> }} /> : <Stack.Screen options={{ title: person.nickname }} />}
       <Problem error={error} onRetry={reload} />
       <View style={styles.top}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t.home.changePhoto} disabled={!mine} onPress={() => router.push('/profile')}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t.home.changePhoto} disabled={!mine} onPress={() => router.push('/settings/profile')}>
           <Avatar person={person} index={0} size={96} />
         </Pressable>
         <View style={styles.words}>
@@ -64,7 +64,7 @@ export function PersonPage({ userId }: { userId: string }) {
 function MyButtons() {
   return (
     <View style={styles.buttons}>
-      <HeaderIcon icon="gear" label={t.common.settings} onPress={() => router.push('/profile')} />
+      <HeaderIcon icon="gear" label={t.common.settings} onPress={() => router.push('/settings')} />
     </View>
   );
 }

@@ -77,9 +77,10 @@ function Navigation() {
         <Stack.Screen name="friends" options={{ title: t.titles.friends }} />
         <Stack.Screen name="people/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="posts/[id]" options={{ title: t.titles.post }} />
-        <Stack.Screen name="profile/index" options={{ title: t.titles.profile }} />
-        <Stack.Screen name="profile/draw" options={{ title: t.titles.drawProfile }} />
-        <Stack.Screen name="profile/delete" options={{ title: t.titles.deleteAccount }} />
+        <Stack.Screen name="settings/index" options={{ title: t.common.settings }} />
+        <Stack.Screen name="settings/profile" options={{ title: t.titles.profile }} />
+        <Stack.Screen name="settings/draw" options={{ title: t.titles.drawProfile }} />
+        <Stack.Screen name="settings/delete" options={{ title: t.titles.deleteAccount }} />
         <Stack.Screen name="groups/[id]/index" options={{ title: '' }} />
         <Stack.Screen name="groups/[id]/settings" options={{ title: t.common.settings }} />
         {/* 옆으로 그리다가 뒤로 가지 않게 한다. */}
