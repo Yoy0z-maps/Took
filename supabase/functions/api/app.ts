@@ -15,10 +15,11 @@ import * as accounts from "./services/accounts.ts";
 import { runNextJob } from "./services/aiJobs.ts";
 import * as avatars from "./services/avatars.ts";
 import * as comments from "./services/comments.ts";
-import { setLike } from "./services/likes.ts";
+import * as friends from "./services/friends.ts";
 import { stockPrompts } from "./services/gamePrompts.ts";
 import * as gameReview from "./services/gameReview.ts";
 import * as games from "./services/games.ts";
+import { setLike } from "./services/likes.ts";
 import * as gameViews from "./services/gameViews.ts";
 import * as groups from "./services/groups.ts";
 import { type AskLlm, generateWeek } from "./services/prompts.ts";
@@ -339,6 +340,24 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
         await gameViews.gameDrawingKey(sql, c.get("userId"), id(c, "game"), id(c, "drawing")),
       ),
     ));
+
+  // 친구
+  const me = (c: Context<Env>) => c.get("userId");
+  v1.get("/friends", async (c) => c.json(await friends.listFriends(sql, me(c))));
+  v1.post("/friends", async (c) => {
+    const other = await friends.ownerOfCode(sql, (await body(c)).code);
+    const relation = await sql.begin((tx) => friends.befriend(tx, me(c), other, now()));
+    return c.json({ user_id: other, relation });
+  });
+  v1.put("/friends/:user", async (c) => {
+    const other = id(c, "user");
+    const relation = await sql.begin((tx) => friends.befriend(tx, me(c), other, now()));
+    return c.json({ user_id: other, relation });
+  });
+  v1.delete("/friends/:user", async (c) => {
+    await friends.unfriend(sql, me(c), id(c, "user"));
+    return c.body(null, 204);
+  });
 
   // 제시어 검수 페이지. 로그인 대신 디스코드로 보낸 서명된 링크로 확인한다.
   const review = new Hono();

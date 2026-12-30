@@ -10,6 +10,7 @@ const BATCH = 100; // Expo가 한 번에 받는 최대 개수
 const MAX_ATTEMPTS = 6; // 1, 2, 4, 8, 16분 간격으로 다시 시도한다
 const MAX_DEVICES = 10;
 const GONE = "DeviceNotRegistered";
+const APP_NAME = "Took!";
 
 export function deviceToken(value: unknown): string {
   if (typeof value !== "string" || !/^Expo(nent)?PushToken\[[\w-]{1,100}\]$/.test(value)) {
@@ -36,9 +37,10 @@ export async function removeDevice(db: Db, userId: string, token: string) {
 interface Claimed {
   id: string;
   recipient_id: string;
-  payload: { body: string; group_id: string };
+  payload: { body: string; group_id?: string; url?: string };
   attempts: number;
-  group_name: string;
+  /** 친구 알림처럼 그룹과 상관없으면 null */
+  group_name: string | null;
   wanted: boolean;
 }
 
@@ -58,10 +60,11 @@ const claim = (sql: Sql, now: Date) =>
     )
     select c.id, c.recipient_id, c.payload, c.attempts, g.name as group_name,
       c.created_at > ${new Date(now.getTime() - DAY)}
-      and exists (select 1 from group_members m
+      and (g.id is null or exists (select 1 from group_members m
         where m.group_id = g.id and m.user_id = c.recipient_id and m.left_at is null
-          and m.notify)
-      and (c.kind in ('ROUND_COMPLETED', 'GAMES_OPENED', 'GAME_CLOSED')
+          and m.notify))
+      and (c.kind in ('ROUND_COMPLETED', 'GAMES_OPENED', 'GAME_CLOSED',
+          'FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'PORTRAIT')
         or exists (select 1 from turns t
           where t.id = (c.payload->>'turn_id')::uuid and t.user_id = c.recipient_id
             and t.status = 'ACTIVE')
@@ -69,7 +72,7 @@ const claim = (sql: Sql, now: Date) =>
           where p.id = (c.payload->>'player_id')::uuid and p.status = 'ACTIVE')
         or exists (select 1 from game_sessions s
           where s.id = (c.payload->>'session_id')::uuid and s.status = 'VOTING')) as wanted
-    from claimed c join groups g on g.id = (c.payload->>'group_id')::uuid
+    from claimed c left join groups g on g.id = (c.payload->>'group_id')::uuid
     order by c.id`;
 
 /** 쌓인 알림을 한 묶음 보낸다. 이미 끝난 차례, 나간 멤버, 알림을 끈 그룹, 하루가 지난 알림은 보내지 않는다. */
@@ -86,9 +89,9 @@ export async function sendPushes(sql: Sql, service: PushService, now: Date) {
       item: item.id,
       push: {
         to: d.token,
-        title: item.group_name,
+        title: item.group_name ?? APP_NAME,
         body: item.payload.body,
-        data: { url: `took://groups/${item.payload.group_id}` },
+        data: { url: item.payload.url ?? `took://groups/${item.payload.group_id}` },
       } satisfies PushMessage,
     }))
   );

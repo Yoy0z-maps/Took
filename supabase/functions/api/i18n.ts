@@ -160,6 +160,27 @@ export const PUSH = {
     "zh-Hans": "卧底的身份揭晓啦！",
     "zh-Hant": "臥底的身分揭曉囉！",
   },
+  FRIEND_REQUEST: {
+    ko: "{name}님이 친구가 되고 싶대!",
+    en: "{name} wants to be friends!",
+    ja: "{name}さんから友だち申請が届いたよ！",
+    "zh-Hans": "{name} 想和你成为朋友！",
+    "zh-Hant": "{name} 想和你成為朋友！",
+  },
+  FRIEND_ACCEPTED: {
+    ko: "이제 {name}님과 친구야! 그림을 구경하러 가 볼까?",
+    en: "You and {name} are friends now! Go see their drawings.",
+    ja: "{name}さんと友だちになったよ！絵を見にいこう。",
+    "zh-Hans": "你和 {name} 成为朋友啦！去看看 TA 的画吧。",
+    "zh-Hant": "你和 {name} 成為朋友囉！去看看對方的畫吧。",
+  },
+  PORTRAIT: {
+    ko: "{name}님이 너를 그려 줬어! 너만 볼 수 있어.",
+    en: "{name} drew you! Only you can see it.",
+    ja: "{name}さんがきみを描いてくれたよ！見られるのはきみだけ。",
+    "zh-Hans": "{name} 画了你！只有你能看到哦。",
+    "zh-Hant": "{name} 畫了你！只有你看得到喔。",
+  },
 } satisfies Record<string, Texts>;
 
 const EMPTY: Texts = {
@@ -312,6 +333,20 @@ export const ERRORS = {
     "zh-Hans": "这个群组已经满员了。",
     "zh-Hant": "這個群組已經滿了。",
   },
+  INVALID_FRIEND_CODE: {
+    ko: "친구 코드를 다시 확인해 주세요.",
+    en: "Please check the friend code and try again.",
+    ja: "友だちコードをもう一度ご確認ください。",
+    "zh-Hans": "请再确认一下好友码。",
+    "zh-Hant": "請再確認一次好友碼。",
+  },
+  CANNOT_BEFRIEND_SELF: {
+    ko: "내 코드예요. 친구의 코드를 적어 주세요.",
+    en: "That's your own code. Enter a friend's code.",
+    ja: "自分のコードです。友だちのコードを入力してください。",
+    "zh-Hans": "这是你自己的好友码，请输入朋友的好友码。",
+    "zh-Hant": "這是你自己的好友碼，請輸入朋友的好友碼。",
+  },
   OWNER_ONLY: {
     ko: "방장만 할 수 있어요.",
     en: "Only the group owner can do that.",
@@ -384,7 +419,7 @@ export const ERRORS = {
   },
   TOO_MANY_COMMENTS: {
     ko: "댓글이 가득 찼어요.",
-    en: "This relay can't take any more comments.",
+    en: "There's no room for more comments.",
     ja: "コメントがいっぱいです。",
     "zh-Hans": "评论已经满了。",
     "zh-Hant": "留言已經滿了。",

@@ -30,14 +30,15 @@ export async function deleteAccount(
     await tx`delete from comments where user_id = ${userId}`;
     await tx`delete from round_likes where user_id = ${userId}`;
     await tx`delete from nudges where sender_id = ${userId}`;
+    await tx`delete from friendships where ${userId} in (user_a, user_b)`;
     await tx`delete from game_feedback where user_id = ${userId}`;
-    // 내가 받은 알림과, 내 닉네임이 적힌 찌르기 알림
+    // 내가 받은 알림과, 내 닉네임이 적힌 알림
     await tx`
       delete from notification_outbox where recipient_id = ${userId}
-        or (kind = 'NUDGE' and payload->>'sender_id' = ${userId})`;
+        or payload->>'sender_id' = ${userId}`;
     const [profile] = await tx<{ avatar_id: string | null }[]>`
       with before as (select id, avatar_id from profiles where id = ${userId} for update)
-      update profiles p set nickname = ${GONE_NAME.ko}, avatar_id = null, terms_version = null,
+      update profiles p set nickname = ${GONE_NAME.ko}, avatar_id = null, friend_code = null, terms_version = null,
         terms_agreed_at = null, ai_consent = false, ai_consent_at = null,
         ai_withdrawn_at = null, ai_notice_version = 1, language = 'ko',
         deleted_at = coalesce(p.deleted_at, ${now})

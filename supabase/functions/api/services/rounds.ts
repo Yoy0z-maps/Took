@@ -32,7 +32,8 @@ export async function notify(
   await db`
     insert into notification_outbox (event_key, kind, recipient_id, payload, created_at, next_attempt_at)
     values (${push.key}, ${push.kind}, ${push.to},
-      ${db.json({ body: push.body[language], ...push.data })}, ${now}, ${now})`;
+      ${db.json({ body: push.body[language], ...push.data })}, ${now}, ${now})
+    on conflict (event_key) do nothing`;
 }
 
 /** 다른 라운드에서 이 제시어를 직접 봤거나 결과가 공개된 사람. */
