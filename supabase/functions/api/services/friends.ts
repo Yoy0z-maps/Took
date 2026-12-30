@@ -3,12 +3,13 @@ import type { Db } from "../db.ts";
 import { canonicalCode, generateCode } from "../domain/joinCode.ts";
 import { conflict, DomainError, notFound } from "../errors.ts";
 import { ERRORS, fill, PUSH } from "../i18n.ts";
+import { hasBlocked, lockPair } from "./blocks.ts";
 import { requireProfile } from "./groups.ts";
 import { notify } from "./rounds.ts";
 import type { Person } from "./viewing.ts";
 
-/** SENT: 내가 보낸 요청 / RECEIVED: 내가 받은 요청 */
-export type Relation = "ME" | "FRIENDS" | "SENT" | "RECEIVED" | "NONE";
+/** SENT: 내가 보낸 요청 / RECEIVED: 내가 받은 요청 / BLOCKED: 내가 차단한 사람 */
+export type Relation = "ME" | "FRIENDS" | "SENT" | "RECEIVED" | "BLOCKED" | "NONE";
 
 const CODE_LENGTH = 8; // 그룹 코드(6자)와 헷갈리지 않게 길이를 다르게 한다.
 
@@ -24,7 +25,7 @@ export async function relationOf(db: Db, me: string, other: string): Promise<Rel
   const [a, b] = pair(me, other);
   const [row] = await db<{ requested_by: string; accepted_at: Date | null }[]>`
     select requested_by, accepted_at from friendships where user_a = ${a} and user_b = ${b}`;
-  if (!row) return "NONE";
+  if (!row) return await hasBlocked(db, me, other) ? "BLOCKED" : "NONE";
   return row.accepted_at ? "FRIENDS" : row.requested_by === me ? "SENT" : "RECEIVED";
 }
 
@@ -70,12 +71,14 @@ async function friendCode(db: Db, userId: string): Promise<string> {
   }
 }
 
-/** 코드의 주인. 친구 요청을 보내기 전에 누구인지 정한다. */
-export async function ownerOfCode(db: Db, code: unknown): Promise<string> {
+/** 코드의 주인. 친구 요청을 보내기 전에 누구인지 정한다. 나를 차단한 사람이면 틀린 코드처럼 답한다. */
+export async function ownerOfCode(db: Db, me: string, code: unknown): Promise<string> {
   const [found] = await db<{ id: string }[]>`
     select id from profiles
     where friend_code = ${canonicalCode(String(code ?? ""))} and deleted_at is null`;
-  if (!found) throw new DomainError(404, "INVALID_FRIEND_CODE", ERRORS.INVALID_FRIEND_CODE);
+  if (!found || await hasBlocked(db, found.id, me)) {
+    throw new DomainError(404, "INVALID_FRIEND_CODE", ERRORS.INVALID_FRIEND_CODE);
+  }
   return found.id;
 }
 
@@ -85,6 +88,9 @@ export async function befriend(db: Db, me: string, other: string, now: Date): Pr
   if (me === other) throw conflict("CANNOT_BEFRIEND_SELF", ERRORS.CANNOT_BEFRIEND_SELF);
   const [there] = await db`select 1 from profiles where id = ${other} and deleted_at is null`;
   if (!there) throw notFound();
+  await lockPair(db, me, other);
+  if (await hasBlocked(db, other, me)) throw notFound();
+  if (await hasBlocked(db, me, other)) throw conflict("BLOCKED", ERRORS.BLOCKED);
   const [a, b] = pair(me, other);
   const [changed] = await db<{ accepted_at: Date | null }[]>`
     insert into friendships as f (user_a, user_b, requested_by, requested_at)

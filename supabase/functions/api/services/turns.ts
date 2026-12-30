@@ -11,6 +11,7 @@ import { ERRORS, fill, type Language, PUSH } from "../i18n.ts";
 import { sha256 } from "../hash.ts";
 import type { DrawingStore } from "../storage.ts";
 import { lockGroup, requireMember } from "./access.ts";
+import { hasBlocked } from "./blocks.ts";
 import { AI_NOTICE_VERSION } from "./groups.ts";
 import { activateNext, completeRound, getSubmission, notify } from "./rounds.ts";
 
@@ -150,6 +151,10 @@ export async function nudge(db: Db, senderId: string, groupId: string, now: Date
     returning id`;
   const [sender] = await db<{ nickname: string }[]>`
     select nickname from profiles where id = ${senderId}`;
+  // 나를 차단한 사람에게는 알림이 가지 않는다. 찌른 사람은 알 수 없다.
+  if (await hasBlocked(db, turn.user_id, senderId)) {
+    return nudgeAvailableAt(turn.activated_at!, now);
+  }
   await notify(db, {
     key: `nudge:${id}`,
     kind: "NUDGE",

@@ -14,6 +14,7 @@ import { inLanguage } from "../domain/versions.ts";
 import { conflict, invalid, notFound } from "../errors.ts";
 import { ERRORS, type Language, type Texts } from "../i18n.ts";
 import { activeMemberIds, getMember, requireMember } from "./access.ts";
+import { listBlocked } from "./blocks.ts";
 import {
   getSession,
   judgeKey,
@@ -235,14 +236,17 @@ async function resultOf(
     await votesOf(db, session.id),
     review?.submission_id ?? null,
   );
+  const hidden = await listBlocked(db, userId);
   const isBattle = session.mode === "BATTLE";
   return {
     entries: drawings.map((d) => ({
       id: d.id,
       ...who.get(d.user_id)!,
       role: d.role,
-      drawing_url: d.image_key ? drawingUrl(session.id, d.id) : null,
-      strokes: d.strokes,
+      drawing_url: d.image_key && !hidden.has(d.user_id) ? drawingUrl(session.id, d.id) : null,
+      strokes: hidden.has(d.user_id) ? [] : d.strokes,
+      /** 보는 사람이 차단해서 가렸다. 이름과 점수는 게임의 결과라 그대로 둔다. */
+      hidden: hidden.has(d.user_id),
       mine: d.user_id === userId,
       ...scores.get(d.id)!,
       winner: isBattle && winners.includes(d.id),

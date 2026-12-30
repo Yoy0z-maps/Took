@@ -40,6 +40,14 @@ export const GONE_NAME: Texts = {
   "zh-Hans": "已注销的朋友",
   "zh-Hant": "已離開的朋友",
 };
+/** 보는 사람이 차단해서 가린 그림이나 글. */
+export const HIDDEN: Texts = {
+  ko: "가린 내용이에요",
+  en: "Hidden from you",
+  ja: "非表示にした内容です",
+  "zh-Hans": "已为你隐藏",
+  "zh-Hant": "已為你隱藏",
+};
 /** 지운 릴레이 기록. DB에는 한국어로 남기고 보여 줄 때 바꾼다. */
 export const ERASED: Record<"drawing" | "text", Texts> = {
   drawing: {
@@ -346,6 +354,13 @@ export const ERRORS = {
     ja: "自分のコードです。友だちのコードを入力してください。",
     "zh-Hans": "这是你自己的好友码，请输入朋友的好友码。",
     "zh-Hant": "這是你自己的好友碼，請輸入朋友的好友碼。",
+  },
+  BLOCKED: {
+    ko: "차단한 사람이에요. 먼저 차단을 풀어 주세요.",
+    en: "You've blocked this person. Unblock them first.",
+    ja: "ブロックしている人です。先にブロックを解除してください。",
+    "zh-Hans": "你已拉黑此人，请先解除拉黑。",
+    "zh-Hant": "你已封鎖此人，請先解除封鎖。",
   },
   OWNER_ONLY: {
     ko: "방장만 할 수 있어요.",

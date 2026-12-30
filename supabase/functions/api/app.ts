@@ -14,6 +14,7 @@ import { requireMember } from "./services/access.ts";
 import * as accounts from "./services/accounts.ts";
 import { runNextJob } from "./services/aiJobs.ts";
 import * as avatars from "./services/avatars.ts";
+import * as blocks from "./services/blocks.ts";
 import * as comments from "./services/comments.ts";
 import * as friends from "./services/friends.ts";
 import { stockPrompts } from "./services/gamePrompts.ts";
@@ -352,7 +353,7 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   const me = (c: Context<Env>) => c.get("userId");
   v1.get("/friends", async (c) => c.json(await friends.listFriends(sql, me(c))));
   v1.post("/friends", async (c) => {
-    const other = await friends.ownerOfCode(sql, (await body(c)).code);
+    const other = await friends.ownerOfCode(sql, me(c), (await body(c)).code);
     const relation = await sql.begin((tx) => friends.befriend(tx, me(c), other, now()));
     return c.json({ user_id: other, relation });
   });
@@ -363,6 +364,17 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   });
   v1.delete("/friends/:user", async (c) => {
     await friends.unfriend(sql, me(c), id(c, "user"));
+    return c.body(null, 204);
+  });
+
+  // 차단
+  v1.get("/blocks", async (c) => c.json(await blocks.listBlocks(sql, me(c))));
+  v1.put("/blocks/:user", async (c) => {
+    await sql.begin((tx) => blocks.block(tx, me(c), id(c, "user"), now()));
+    return c.body(null, 204);
+  });
+  v1.delete("/blocks/:user", async (c) => {
+    await blocks.unblock(sql, me(c), id(c, "user"));
     return c.body(null, 204);
   });
 

@@ -3,8 +3,9 @@ import type { Db, Group, Round, Submission, Turn } from "../db.ts";
 import { dayCount } from "../domain/schedule.ts";
 import { promptOf, type Versions } from "../domain/versions.ts";
 import { conflict, notFound } from "../errors.ts";
-import { ERASED, ERRORS, GONE_NAME, type Language } from "../i18n.ts";
+import { ERASED, ERRORS, GONE_NAME, HIDDEN, type Language } from "../i18n.ts";
 import { getMember, requireMember } from "./access.ts";
+import { blockedByMe, blockedEitherWay, hasBlocked } from "./blocks.ts";
 import { gamesToDo } from "./gameViews.ts";
 import { currentRound, getSubmission, turnsOf } from "./rounds.ts";
 import { nudgeableAt } from "./turns.ts";
@@ -147,7 +148,8 @@ export async function widget(db: Db, userId: string, groupId: string, language: 
       order by closed_at desc limit 1`;
     if (last && (await canSeeResult(db, last, userId))) {
       view.state = "COMPLETED";
-      await show(await latestDrawing(db, last.id));
+      const drawing = await latestDrawing(db, last.id);
+      if (drawing && !(await hasBlocked(db, userId, drawing.user_id))) await show(drawing);
     }
     return view;
   }
@@ -197,7 +199,8 @@ const summary = (r: Round, language: Language) => ({
 export async function history(db: Db, userId: string, groupId: string, language: Language) {
   const member = await requireMember(db, groupId, userId);
   const rows = await db<(Round & { comment_count: number })[]>`
-    select r.*, (select count(*)::int from comments c where c.round_id = r.id) as comment_count
+    select r.*, (select count(*)::int from comments c where c.round_id = r.id
+      and c.user_id not in (${blockedEitherWay(db, userId)})) as comment_count
     from rounds r where group_id = ${groupId} and status = 'COMPLETED'
       and (closed_at >= ${member.joined_at} or exists (
         select 1 from turns t where t.round_id = r.id and t.user_id = ${userId}))
@@ -225,8 +228,12 @@ function erasedText(s: Submission, language: Language): string | null {
 
 export async function result(db: Db, userId: string, roundId: string, language: Language) {
   const round = await requireResult(db, userId, roundId);
-  const steps = await db<(Submission & { nickname: string; gone: boolean; role: Turn["role"] })[]>`
-    select s.*, p.nickname, p.deleted_at is not null as gone, t.role from turns t
+  const steps = await db<
+    (Submission & { nickname: string; gone: boolean; hidden: boolean; role: Turn["role"] })[]
+  >`
+    select s.*, p.nickname, p.deleted_at is not null as gone, t.role,
+      p.id in (${blockedByMe(db, userId)}) as hidden
+    from turns t
     join submissions s on s.turn_id = t.id join profiles p on p.id = t.user_id
     where t.round_id = ${roundId} order by t.position`;
   const [likes] = await db<{ like_count: number; liked: boolean }[]>`
@@ -238,8 +245,8 @@ export async function result(db: Db, userId: string, roundId: string, language: 
     steps: steps.map((s) => ({
       nickname: s.gone ? GONE_NAME[language] : s.nickname,
       role: s.role,
-      text: erasedText(s, language) ?? s.body,
-      drawing_url: s.image_key ? drawingUrl(s.turn_id) : null,
+      text: s.hidden ? HIDDEN[language] : erasedText(s, language) ?? s.body,
+      drawing_url: s.image_key && !s.hidden ? drawingUrl(s.turn_id) : null,
     })),
   };
 }

@@ -7,6 +7,7 @@ import { collapse, lengthOf } from "../domain/text.ts";
 import { conflict, invalid, notFound } from "../errors.ts";
 import { ERRORS, fill, type Language } from "../i18n.ts";
 import type { DrawingStore } from "../storage.ts";
+import { blockedByMe, blockedEitherWay, hasBlocked } from "./blocks.ts";
 import { eraseGameDrawing, eraseRelayWork } from "./erase.ts";
 import { friendCount, friendIds, relationOf, requireFriend, tellPerson } from "./friends.ts";
 import { requireProfile } from "./groups.ts";
@@ -43,9 +44,11 @@ interface Row extends Person {
 
 /**
  * 주인과 친구가 본다. 친구가 그려 준 그림은 주인만 보고, 시간이 지난 스토리는 하이라이트만 남는다.
+ * 차단하면 친구가 끊겨 서로의 그림을 볼 수 없고, 차단한 사람이 그려 준 그림도 보이지 않는다.
  */
 const visibleTo = (db: Db, me: string, now: Date) =>
   db`(p.kind <> 'STORY' or p.highlighted_at is not null or p.expires_at > ${now})
+    and (p.drawn_by is null or p.drawn_by not in (${blockedByMe(db, me)}))
     and (p.user_id = ${me} or (p.kind <> 'PORTRAIT' and p.user_id in (${friendIds(db, me)})))`;
 
 /** 주인이 이 그룹의 그림을 메인에서 가렸는가. 그룹을 나간 뒤에도 그대로다. */
@@ -54,6 +57,9 @@ const groupHidden = (db: Db) =>
     select 1 from group_members h
     where h.group_id = coalesce(r.group_id, e.group_id) and h.user_id = p.user_id
       and not h.on_home)`;
+
+/** 친구의 그림에는 내가 모르는 사람도 댓글을 단다. 차단한 사이에는 서로의 댓글이 보이지 않는다. */
+const visibleComment = (db: Db, me: string) => db`c.user_id not in (${blockedEitherWay(db, me)})`;
 
 /** spoiler: 보는 사람의 그룹이 아직 끝내지 않은 제시어. 정답이 새지 않게 이름을 가린다. */
 const select = (db: Db, me: string, where: unknown, tail: unknown) =>
@@ -69,7 +75,8 @@ const select = (db: Db, me: string, where: unknown, tail: unknown) =>
       ) as spoiler,
       (select count(*)::int from post_likes l where l.post_id = p.id) as likes,
       exists (select 1 from post_likes l where l.post_id = p.id and l.user_id = ${me}) as liked,
-      (select count(*)::int from post_comments c where c.post_id = p.id) as comment_count,
+      (select count(*)::int from post_comments c
+        where c.post_id = p.id and ${visibleComment(db, me)}) as comment_count,
       exists (select 1 from story_views v where v.post_id = p.id and v.user_id = ${me}) as seen,
       (select count(*)::int from story_views v where v.post_id = p.id) as views
     from posts p join profiles u on u.id = p.user_id
@@ -171,7 +178,7 @@ export async function person(db: Db, me: string, owner: string, now: Date, langu
   const [who] = await db<Person[]>`
     select id as user_id, nickname, avatar_id from profiles
     where id = ${owner} and deleted_at is null`;
-  if (!who) throw notFound();
+  if (!who || await hasBlocked(db, owner, me)) throw notFound();
   const relation = await relationOf(db, me, owner);
   const highlights = await select(
     db,
@@ -182,7 +189,8 @@ export async function person(db: Db, me: string, owner: string, now: Date, langu
   const [count] = await db<{ posts: number; portraits: number; requests: number }[]>`
     select (select count(*)::int from posts where user_id = ${owner} and kind in ('RELAY', 'GAME'))
         as posts,
-      (select count(*)::int from posts where user_id = ${owner} and kind = 'PORTRAIT') as portraits,
+      (select count(*)::int from posts p where p.user_id = ${owner} and p.kind = 'PORTRAIT'
+        and ${visibleTo(db, me, now)}) as portraits,
       (select count(*)::int from friendships
         where ${owner} in (user_a, user_b) and requested_by <> ${owner} and accepted_at is null)
         as requests`;
@@ -260,7 +268,7 @@ export async function listComments(db: Db, me: string, id: string, now: Date) {
     ...await db`
       select c.id, c.user_id, u.nickname, u.avatar_id, c.body, c.created_at
       from post_comments c join profiles u on u.id = c.user_id
-      where c.post_id = ${id} order by c.created_at, c.id`,
+      where c.post_id = ${id} and ${visibleComment(db, me)} order by c.created_at, c.id`,
   ];
 }
 
