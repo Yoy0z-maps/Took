@@ -7,6 +7,7 @@ import { ERASED, ERRORS, GONE_NAME, HIDDEN, type Language } from "../i18n.ts";
 import { getMember, requireMember } from "./access.ts";
 import { blockedByMe, blockedEitherWay, hasBlocked } from "./blocks.ts";
 import { gamesToDo } from "./gameViews.ts";
+import { reportedByMe } from "./hidden.ts";
 import { currentRound, getSubmission, turnsOf } from "./rounds.ts";
 import { nudgeableAt } from "./turns.ts";
 
@@ -200,7 +201,8 @@ export async function history(db: Db, userId: string, groupId: string, language:
   const member = await requireMember(db, groupId, userId);
   const rows = await db<(Round & { comment_count: number })[]>`
     select r.*, (select count(*)::int from comments c where c.round_id = r.id
-      and c.user_id not in (${blockedEitherWay(db, userId)})) as comment_count
+      and c.user_id not in (${blockedEitherWay(db, userId)})
+      and c.id not in (${reportedByMe(db, userId, "COMMENT")})) as comment_count
     from rounds r where group_id = ${groupId} and status = 'COMPLETED'
       and (closed_at >= ${member.joined_at} or exists (
         select 1 from turns t where t.round_id = r.id and t.user_id = ${userId}))
@@ -229,10 +231,17 @@ function erasedText(s: Submission, language: Language): string | null {
 export async function result(db: Db, userId: string, roundId: string, language: Language) {
   const round = await requireResult(db, userId, roundId);
   const steps = await db<
-    (Submission & { nickname: string; gone: boolean; hidden: boolean; role: Turn["role"] })[]
+    (Submission & {
+      user_id: string;
+      nickname: string;
+      gone: boolean;
+      hidden: boolean;
+      role: Turn["role"];
+    })[]
   >`
-    select s.*, p.nickname, p.deleted_at is not null as gone, t.role,
-      p.id in (${blockedByMe(db, userId)}) as hidden
+    select s.*, t.user_id, p.nickname, p.deleted_at is not null as gone, t.role,
+      p.id in (${blockedByMe(db, userId)})
+        or t.id in (${reportedByMe(db, userId, "TURN")}) as hidden
     from turns t
     join submissions s on s.turn_id = t.id join profiles p on p.id = t.user_id
     where t.round_id = ${roundId} order by t.position`;
@@ -243,8 +252,12 @@ export async function result(db: Db, userId: string, roundId: string, language: 
     ...summary(round, language),
     ...likes,
     steps: steps.map((s) => ({
+      turn_id: s.turn_id,
+      user_id: s.user_id,
       nickname: s.gone ? GONE_NAME[language] : s.nickname,
       role: s.role,
+      /** 신고할 것이 남아 있는가. 이미 지웠거나 가린 것은 신고할 수 없다. */
+      reportable: s.user_id !== userId && !s.hidden && s.content_hash !== "",
       text: s.hidden ? HIDDEN[language] : erasedText(s, language) ?? s.body,
       drawing_url: s.image_key && !s.hidden ? drawingUrl(s.turn_id) : null,
     })),
@@ -268,7 +281,19 @@ export function turnInputView(turn: Turn, text: string | null) {
     kind: turn.input_kind,
     text,
     drawing_url: text === null ? drawingUrl(turn.input_turn_id!) : null,
+    drawing_id: text === null ? turn.input_turn_id : null,
   };
+}
+
+/** 볼 수 있는 릴레이의 그림이나 글을 만든 사람. 이어 그리는 사람은 끝나기 전에도 앞 그림을 본다. */
+export async function requireTurnWork(db: Db, userId: string, turnId: string): Promise<string> {
+  const [work] = await db<{ user_id: string; round_id: string; kind: string }[]>`
+    select t.user_id, t.round_id, s.kind from turns t join submissions s on s.turn_id = t.id
+    where t.id = ${turnId} and s.content_hash <> ''`;
+  if (!work) throw notFound();
+  if (work.kind === "DRAWING") await drawingKey(db, userId, turnId, false);
+  else await requireResult(db, userId, work.round_id);
+  return work.user_id;
 }
 
 /** 그림을 볼 권한을 확인하고 저장소 키를 돌려준다. */

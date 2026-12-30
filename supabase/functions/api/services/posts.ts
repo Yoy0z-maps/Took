@@ -11,6 +11,7 @@ import { blockedByMe, blockedEitherWay, hasBlocked } from "./blocks.ts";
 import { eraseGameDrawing, eraseRelayWork } from "./erase.ts";
 import { friendCount, friendIds, relationOf, requireFriend, tellPerson } from "./friends.ts";
 import { requireProfile } from "./groups.ts";
+import { reportedByMe } from "./hidden.ts";
 import { unreadNotices } from "./notices.ts";
 import type { Person } from "./viewing.ts";
 
@@ -48,6 +49,7 @@ interface Row extends Person {
  */
 const visibleTo = (db: Db, me: string, now: Date) =>
   db`(p.kind <> 'STORY' or p.highlighted_at is not null or p.expires_at > ${now})
+    and p.id not in (${reportedByMe(db, me, "POST")})
     and (p.drawn_by is null or p.drawn_by not in (${blockedByMe(db, me)}))
     and (p.user_id = ${me} or (p.kind <> 'PORTRAIT' and p.user_id in (${friendIds(db, me)})))`;
 
@@ -58,8 +60,10 @@ const groupHidden = (db: Db) =>
     where h.group_id = coalesce(r.group_id, e.group_id) and h.user_id = p.user_id
       and not h.on_home)`;
 
-/** 친구의 그림에는 내가 모르는 사람도 댓글을 단다. 차단한 사이에는 서로의 댓글이 보이지 않는다. */
-const visibleComment = (db: Db, me: string) => db`c.user_id not in (${blockedEitherWay(db, me)})`;
+/** 내가 신고한 댓글은 가린다. 친구의 그림에는 내가 모르는 사람도 댓글을 단다. 차단한 사이에는 서로의 댓글이 보이지 않는다. */
+const visibleComment = (db: Db, me: string) =>
+  db`c.user_id not in (${blockedEitherWay(db, me)})
+    and c.id not in (${reportedByMe(db, me, "POST_COMMENT")})`;
 
 /** spoiler: 보는 사람의 그룹이 아직 끝내지 않은 제시어. 정답이 새지 않게 이름을 가린다. */
 const select = (db: Db, me: string, where: unknown, tail: unknown) =>
@@ -218,6 +222,12 @@ async function visible(db: Db, me: string, id: string, now: Date): Promise<Row> 
 
 export const post = async (db: Db, me: string, id: string, now: Date, language: Language) =>
   view(await visible(db, me, id, now), me, language);
+
+/** 볼 수 있는 그림을 그린 사람. */
+export async function authorOfPost(db: Db, me: string, id: string, now: Date): Promise<string> {
+  const { user_id, drawn_by } = await visible(db, me, id, now);
+  return drawn_by ?? user_id;
+}
 
 export async function imageKey(db: Db, me: string, id: string, now: Date): Promise<string> {
   const [row] = await db<{ key: string | null }[]>`

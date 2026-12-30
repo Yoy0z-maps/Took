@@ -27,6 +27,7 @@ import * as notices from "./services/notices.ts";
 import * as posts from "./services/posts.ts";
 import { type AskLlm, generateWeek } from "./services/prompts.ts";
 import * as pushes from "./services/pushes.ts";
+import * as reports from "./services/reports.ts";
 import { openRoundIfDue, sitOut } from "./services/rounds.ts";
 import * as turns from "./services/turns.ts";
 import * as viewing from "./services/viewing.ts";
@@ -339,6 +340,11 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   });
   v1.post("/games/:game/feedback", async (c) => {
     const { kind, value } = await body(c);
+    if (kind === "REPORT") { // 이유를 묻지 않는 예전 앱
+      const old = { kind: "GAME", target_id: value, reason: "OTHER" };
+      await reports.report(sql, c.get("userId"), old, now());
+      return c.body(null, 204);
+    }
     await gameViews.addFeedback(sql, c.get("userId"), id(c, "game"), kind, value, now());
     return c.body(null, 204);
   });
@@ -367,7 +373,11 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     return c.body(null, 204);
   });
 
-  // 차단
+  // 신고와 차단
+  v1.post("/reports", async (c) => {
+    await reports.report(sql, me(c), await body(c), now());
+    return c.body(null, 204);
+  });
   v1.get("/blocks", async (c) => c.json(await blocks.listBlocks(sql, me(c))));
   v1.put("/blocks/:user", async (c) => {
     await sql.begin((tx) => blocks.block(tx, me(c), id(c, "user"), now()));
@@ -483,6 +493,22 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     return c.json(await gameReview.saveReview(sql, deps.reviewer, auth, decisions, now()));
   });
 
+  review.get("/reports", async (c) => {
+    const auth = c.req.header("Authorization");
+    return c.json(await reports.listReports(sql, deps.reviewer, auth, now()));
+  });
+  review.get("/reports/:report/image", async (c) => {
+    const auth = c.req.header("Authorization");
+    const key = await reports.reportImage(sql, deps.reviewer, auth, id(c, "report"), now());
+    return png(await store.get(key));
+  });
+  review.post("/reports/:report", async (c) => {
+    const auth = c.req.header("Authorization");
+    const { remove } = await body(c);
+    await reports.settleReport(sql, store, deps.reviewer, auth, id(c, "report"), remove, now());
+    return c.body(null, 204);
+  });
+
   // pg_cron만 부르는 예약 작업.
   const internal = new Hono();
   internal.use(async (c, next) => {
@@ -518,6 +544,9 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     const queued = await stockPrompts(sql, now());
     const asked = await gameReview.askForReview(sql, deps.reviewer, now());
     return c.json({ queued, asked });
+  });
+  internal.post("/announce-reports", async (c) => {
+    return c.json({ announced: await reports.announceReports(sql, deps.reviewer, now()) });
   });
   internal.post("/erase-accounts", async (c) => {
     return c.json({ erased: await accounts.eraseAccounts(sql, store, deps.deleteLogin, now()) });

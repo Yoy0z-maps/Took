@@ -24,6 +24,7 @@ import {
   submissionsOf,
   votesOf,
 } from "./games.ts";
+import { reportedByMe } from "./hidden.ts";
 import { people } from "./viewing.ts";
 
 const isClosed = (s: Session) => s.status === "COMPLETED" || s.status === "INCOMPLETE";
@@ -184,7 +185,12 @@ export async function gameView(
   }
 
   const feedback = await db<{ kind: string; value: string }[]>`
-    select kind, value from game_feedback where session_id = ${sessionId} and user_id = ${userId}`;
+    select kind, value from game_feedback where session_id = ${sessionId} and user_id = ${userId}
+      and kind <> 'REPORT'
+    union all select 'REPORT', r.target_id::text from reports r
+    where r.reporter_id = ${userId} and r.kind = 'GAME' and r.target_id in (
+      select s.id from game_submissions s join game_players p on p.id = s.player_id
+      where p.session_id = ${sessionId})`;
   return {
     session_id: session.id,
     group_id: session.group_id,
@@ -213,7 +219,7 @@ export async function gameView(
     canvas,
     ballot,
     result: closed ? await resultOf(db, session, userId, drawings, who, language) : null,
-    feedback: feedback.map((f) => ({ kind: f.kind, value: f.value })),
+    feedback: [...feedback],
   };
 }
 
@@ -236,17 +242,24 @@ async function resultOf(
     await votesOf(db, session.id),
     review?.submission_id ?? null,
   );
-  const hidden = await listBlocked(db, userId);
+  const blocked = await listBlocked(db, userId);
+  const reported = new Set(
+    (await db<{ target_id: string }[]>`${reportedByMe(db, userId, "GAME")}`).map((r) =>
+      r.target_id
+    ),
+  );
+  const isHidden = (d: { id: string; user_id: string }) =>
+    blocked.has(d.user_id) || reported.has(d.id);
   const isBattle = session.mode === "BATTLE";
   return {
     entries: drawings.map((d) => ({
       id: d.id,
       ...who.get(d.user_id)!,
       role: d.role,
-      drawing_url: d.image_key && !hidden.has(d.user_id) ? drawingUrl(session.id, d.id) : null,
-      strokes: hidden.has(d.user_id) ? [] : d.strokes,
-      /** 보는 사람이 차단해서 가렸다. 이름과 점수는 게임의 결과라 그대로 둔다. */
-      hidden: hidden.has(d.user_id),
+      drawing_url: d.image_key && !isHidden(d) ? drawingUrl(session.id, d.id) : null,
+      strokes: isHidden(d) ? [] : d.strokes,
+      /** 보는 사람이 신고하거나 차단해서 가렸다. 이름과 점수는 게임의 결과라 그대로 둔다. */
+      hidden: isHidden(d),
       mine: d.user_id === userId,
       ...scores.get(d.id)!,
       winner: isBattle && winners.includes(d.id),
@@ -281,13 +294,25 @@ export async function gameDrawingKey(db: Db, userId: string, sessionId: string, 
   return drawing.image_key;
 }
 
+/** 볼 수 있는 게임 그림을 그린 사람. 투표 중에도 신고할 수 있지만 누가 그렸는지는 알려 주지 않는다. */
+export async function requireGameDrawing(db: Db, userId: string, id: string): Promise<string> {
+  const [drawing] = await db<{ user_id: string; session_id: string }[]>`
+    select p.user_id, p.session_id from game_submissions s join game_players p on p.id = s.player_id
+    where s.id = ${id} and s.content_hash <> ''`;
+  if (!drawing) throw notFound();
+  const session = await getSession(db, drawing.session_id);
+  await requireViewer(db, session, userId);
+  if (session.status === "OPEN") throw conflict("GAME_NOT_FINISHED", ERRORS.GAME_NOT_FINISHED);
+  return drawing.user_id;
+}
+
 const FEEDBACK: Record<string, string[]> = {
   SHARE: ["MINE", "WINNER", "FINAL", "REVEAL"],
   AI: ["AGREE", "DISAGREE"],
   HINT: ["TOO_EASY", "GOOD", "TOO_HARD"],
 };
 
-/** 신고는 투표 중에도, 나머지는 끝난 뒤에만 남긴다. */
+/** 끝난 뒤에만 남긴다. 신고는 reports.ts가 맡는다. */
 export async function addFeedback(
   db: Db,
   userId: string,
@@ -298,10 +323,9 @@ export async function addFeedback(
 ) {
   const session = await getSession(db, sessionId);
   await requireViewer(db, session, userId);
-  const drawings = await submissionsOf(db, sessionId);
-  const allowed = kind === "REPORT" ? drawings.map((d) => d.id) : FEEDBACK[String(kind)];
+  const allowed = FEEDBACK[String(kind)];
   if (!allowed?.includes(String(value))) throw invalid(ERRORS.BAD_REQUEST);
-  if (kind === "REPORT" ? session.status === "OPEN" : !isClosed(session)) {
+  if (!isClosed(session)) {
     throw conflict("GAME_NOT_FINISHED", ERRORS.GAME_NOT_FINISHED);
   }
   await db`

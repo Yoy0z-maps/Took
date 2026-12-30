@@ -40,7 +40,7 @@ export const GONE_NAME: Texts = {
   "zh-Hans": "已注销的朋友",
   "zh-Hant": "已離開的朋友",
 };
-/** 보는 사람이 차단해서 가린 그림이나 글. */
+/** 보는 사람이 신고하거나 차단해서 가린 그림이나 글. */
 export const HIDDEN: Texts = {
   ko: "가린 내용이에요",
   en: "Hidden from you",
@@ -182,12 +182,65 @@ export const PUSH = {
     "zh-Hans": "你和 {name} 成为朋友啦！去看看 TA 的画吧。",
     "zh-Hant": "你和 {name} 成為朋友囉！去看看對方的畫吧。",
   },
+  REMOVED: {
+    ko: "신고받은 내용을 확인하고 지웠어요. 이유: {reason}",
+    en: "We reviewed a report and removed something you posted. Reason: {reason}",
+    ja: "通報された内容を確認し、削除しました。理由：{reason}",
+    "zh-Hans": "我们核实了举报，并删除了你发布的内容。原因：{reason}",
+    "zh-Hant": "我們確認了檢舉，並刪除了你發布的內容。原因：{reason}",
+  },
+  PROFILE_REMOVED: {
+    ko: "신고받은 프로필을 확인하고 사진과 닉네임을 지웠어요. 이유: {reason}",
+    en: "We reviewed a report and reset your photo and nickname. Reason: {reason}",
+    ja: "通報されたプロフィールを確認し、写真とニックネームをリセットしました。理由：{reason}",
+    "zh-Hans": "我们核实了举报，并重置了你的头像和昵称。原因：{reason}",
+    "zh-Hant": "我們確認了檢舉，並重設了你的大頭貼和暱稱。原因：{reason}",
+  },
   PORTRAIT: {
     ko: "{name}님이 너를 그려 줬어! 너만 볼 수 있어.",
     en: "{name} drew you! Only you can see it.",
     ja: "{name}さんがきみを描いてくれたよ！見られるのはきみだけ。",
     "zh-Hans": "{name} 画了你！只有你能看到哦。",
     "zh-Hant": "{name} 畫了你！只有你看得到喔。",
+  },
+} satisfies Record<string, Texts>;
+
+/** 신고하는 이유 */
+export const REASONS = {
+  SEXUAL: {
+    ko: "성적인 내용",
+    en: "Sexual content",
+    ja: "性的な内容",
+    "zh-Hans": "色情内容",
+    "zh-Hant": "色情內容",
+  },
+  VIOLENCE: {
+    ko: "폭력적이거나 위험한 내용",
+    en: "Violent or dangerous content",
+    ja: "暴力的または危険な内容",
+    "zh-Hans": "暴力或危险内容",
+    "zh-Hant": "暴力或危險內容",
+  },
+  ABUSE: {
+    ko: "괴롭힘이나 혐오",
+    en: "Harassment or hate",
+    ja: "いやがらせやヘイト",
+    "zh-Hans": "骚扰或仇恨",
+    "zh-Hant": "騷擾或仇恨",
+  },
+  SPAM: {
+    ko: "스팸이나 광고",
+    en: "Spam or ads",
+    ja: "スパムや広告",
+    "zh-Hans": "垃圾信息或广告",
+    "zh-Hant": "垃圾訊息或廣告",
+  },
+  OTHER: {
+    ko: "기타",
+    en: "Something else",
+    ja: "その他",
+    "zh-Hans": "其他",
+    "zh-Hant": "其他",
   },
 } satisfies Record<string, Texts>;
 

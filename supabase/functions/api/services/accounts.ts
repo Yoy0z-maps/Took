@@ -33,6 +33,7 @@ export async function deleteAccount(
     await tx`delete from round_likes where user_id = ${userId}`;
     await tx`delete from nudges where sender_id = ${userId}`;
     await tx`delete from friendships where ${userId} in (user_a, user_b)`;
+    await tx`delete from reports where ${userId} in (reporter_id, target_user_id)`;
     await tx`delete from blocks where ${userId} in (blocker_id, blocked_id)`;
     await tx`delete from post_likes where user_id = ${userId}`;
     await tx`delete from post_comments where user_id = ${userId}`;

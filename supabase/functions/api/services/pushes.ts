@@ -64,7 +64,7 @@ const claim = (sql: Sql, now: Date) =>
         where m.group_id = g.id and m.user_id = c.recipient_id and m.left_at is null
           and m.notify))
       and (c.kind in ('ROUND_COMPLETED', 'GAMES_OPENED', 'GAME_CLOSED',
-          'FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'PORTRAIT')
+          'FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'PORTRAIT', 'REMOVED')
         or exists (select 1 from turns t
           where t.id = (c.payload->>'turn_id')::uuid and t.user_id = c.recipient_id
             and t.status = 'ACTIVE')

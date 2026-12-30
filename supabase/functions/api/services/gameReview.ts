@@ -37,6 +37,13 @@ export async function postToDiscord(webhook: string, message: object) {
   if (!r.ok) throw new Error(`Discord ${r.status}`);
 }
 
+/** 운영자가 여는 링크. 비밀값은 # 뒤에 두어 페이지를 내주는 서버와 링크 미리보기에 전해지지 않게 한다. */
+export async function reviewLink(reviewer: Reviewer, page: string, now: Date): Promise<string> {
+  const token = await new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject("review")
+    .setExpirationTime(new Date(now.getTime() + LINK_DAYS * DAY)).sign(keyOf(reviewer));
+  return `${page}#${token}`;
+}
+
 /** 만들고 다시 쓰는 일이 모두 끝난 뒤 한 번에 모아 알린다. 보냈으면 true. */
 export async function askForReview(sql: Sql, reviewer: Reviewer, now: Date): Promise<boolean> {
   if (!reviewer.webhook || !reviewer.page) return false;
@@ -52,10 +59,7 @@ export async function askForReview(sql: Sql, reviewer: Reviewer, now: Date): Pro
       or (${!busy} and coalesce(game_review_sent_at, '-infinity') < ${newest})
     returning 1`;
   if (!claimed) return false;
-  const token = await new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject("review")
-    .setExpirationTime(new Date(now.getTime() + LINK_DAYS * DAY)).sign(keyOf(reviewer));
-  // 비밀값은 # 뒤에 두어 페이지를 내주는 서버와 링크 미리보기에 전해지지 않게 한다.
-  const link = `${reviewer.page}#${token}`;
+  const link = await reviewLink(reviewer, reviewer.page, now);
   try {
     await reviewer.post(reviewer.webhook, {
       content: `검수할 제시어가 ${prompts.length}개 있어요. ` +
@@ -89,7 +93,11 @@ const summaryLine = (p: Waiting) =>
   `• **${p.keyword}**${p.added ? " (언어 추가)" : ""}\n   ` +
   TRANSLATED.map((l) => p.versions[l]?.keyword ?? "없음").join(" / ");
 
-async function requireReviewer(reviewer: Reviewer, header: string | undefined, now: Date) {
+export async function requireReviewer(
+  reviewer: Reviewer,
+  header: string | undefined,
+  now: Date,
+) {
   const token = header?.match(/^Bearer (.+)$/i)?.[1] ?? "";
   try {
     if (!reviewer.webhook) throw new Error();

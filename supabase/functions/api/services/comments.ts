@@ -4,6 +4,7 @@ import { collapse, lengthOf } from "../domain/text.ts";
 import { conflict, invalid, notFound } from "../errors.ts";
 import { ERRORS, fill } from "../i18n.ts";
 import { blockedEitherWay } from "./blocks.ts";
+import { reportedByMe } from "./hidden.ts";
 import { requireResult } from "./viewing.ts";
 
 const MAX_LENGTH = 200;
@@ -16,6 +17,7 @@ export async function listComments(db: Db, userId: string, roundId: string) {
       select c.id, c.user_id, p.nickname, p.avatar_id, c.body, c.created_at
       from comments c join profiles p on p.id = c.user_id
       where c.round_id = ${roundId} and c.user_id not in (${blockedEitherWay(db, userId)})
+        and c.id not in (${reportedByMe(db, userId, "COMMENT")})
       order by c.created_at, c.id`,
   ];
 }
