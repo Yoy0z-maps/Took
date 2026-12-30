@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Took! 신고 처리</title>
+    <link rel="stylesheet" href="../style.css" />
+    <style>
+      .report { border-top: 1px solid #ddd; padding: 20px 0; }
+      .report img { display: block; width: 100%; max-width: 320px; border-radius: 12px; border: 1px solid #ddd; background: white; }
+      .report .cover { width: 100%; max-width: 320px; min-height: 120px; }
+      .report blockquote { margin: 12px 0; overflow-wrap: anywhere; font-size: 1.15em; }
+      .report .choices { margin-top: 12px; }
+      .report code { overflow-wrap: anywhere; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>신고 처리</h1>
+      <p class="soft" id="status" role="status">불러오는 중…</p>
+      <div id="list"></div>
+    </main>
+    <script type="module">
+      // 디스코드 링크의 # 뒤에 7일짜리 열쇠가 있다. 열기만 해서는 아무것도 바뀌지 않는다.
+      const local = location.hostname === '127.0.0.1';
+      const API = `${local ? 'http://127.0.0.1:56321' : 'https://isyznmmfeqgmfntqwodw.supabase.co'}/functions/v1/api/review/reports`;
+      const token = location.hash.slice(1);
+      const $ = (id) => document.getElementById(id);
+      const KINDS = {
+        POST: '마이 페이지의 그림이나 스토리',
+        POST_COMMENT: '그림에 단 댓글',
+        COMMENT: '릴레이에 단 댓글',
+        TURN: '릴레이의 그림이나 글',
+        GAME: '게임의 그림',
+        PERSON: '프로필 (닉네임과 사진)',
+      };
+
+      async function call(method, path = '', body) {
+        const r = await fetch(API + path, {
+          method,
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: body && JSON.stringify(body),
+        });
+        if (r.ok) return r;
+        const data = await r.json().catch(() => null);
+        throw new Error(data?.error?.message ?? '서버에 연결하지 못했어요.');
+      }
+
+      const make = (tag, text, parent, className = '') => {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        node.className = className;
+        parent.append(node);
+        return node;
+      };
+
+      /** 불쾌한 그림일 수 있어 누르기 전에는 보여 주지 않는다. */
+      function cover(report, parent) {
+        const button = make('button', '그림 보기', parent, 'cover');
+        button.onclick = async () => {
+          button.disabled = true;
+          try {
+            const image = document.createElement('img');
+            image.alt = '신고받은 그림';
+            image.src = URL.createObjectURL(await (await call('GET', `/${report.id}/image`)).blob());
+            button.replaceWith(image);
+          } catch (e) {
+            button.disabled = false;
+            show(e);
+          }
+        };
+      }
+
+      async function load() {
+        const { reports } = await (await call('GET')).json();
+        $('list').replaceChildren();
+        $('status').textContent = reports.length ? `${reports.length}개를 확인해 주세요. 지운 내용은 되돌릴 수 없어요.` : '처리할 신고가 없어요.';
+        for (const report of reports) {
+          const box = make('section', '', $('list'), 'report');
+          make('h2', KINDS[report.kind], box);
+          const counts = Map.groupBy(report.reasons, (r) => r);
+          make('p', [...counts].map(([reason, all]) => `${reason} ${all.length}건`).join(' · '), box);
+          make('p', `${new Date(report.created_at).toLocaleString('ko')}에 처음 신고받음`, box, 'soft');
+          if (report.text) make('blockquote', report.text, box);
+          if (report.has_image) cover(report, box);
+          for (const note of report.notes) make('p', `신고한 사람의 말: ${note}`, box);
+          const who = make('p', `만든 사람: ${report.nickname} · 전에 지운 것 ${report.removed_before}개 · ID `, box, 'soft');
+          make('code', report.user_id, who);
+          if (report.open) make('p', '아직 하고 있는 게임이라 끝난 뒤에 지울 수 있어요.', box, 'soft');
+          const choices = make('div', '', box, 'choices');
+          const decide = (label, remove, className) => {
+            const button = make('button', label, choices, className);
+            button.disabled = remove && report.open;
+            button.onclick = async () => {
+              if (remove && !confirm('지우면 되돌릴 수 없어요. 지울까요?')) return;
+              for (const b of choices.children) b.disabled = true;
+              try {
+                await call('POST', `/${report.id}`, { remove });
+                await load();
+              } catch (e) {
+                show(e);
+                for (const b of choices.children) b.disabled = false;
+              }
+            };
+          };
+          decide('지우기', true, 'no');
+          decide('문제 없음', false);
+        }
+      }
+
+      function show(e) {
+        $('status').textContent = e.message;
+        scrollTo(0, 0);
+      }
+      if (token) load().catch(show);
+      else $('status').textContent = '디스코드 알림에 있는 링크로 열어 주세요.';
+    </script>
+  </body>
+</html>
