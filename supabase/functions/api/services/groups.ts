@@ -12,8 +12,10 @@ import { currentRound, dropParticipant, scheduleNext } from "./rounds.ts";
 
 /** 약관이나 개인정보처리방침이 바뀌어 다시 동의를 받아야 할 때 올린다. */
 const TERMS_VERSION = 1;
-/** 툭AI 안내에 보내는 것이 늘면 올린다. 2부터 그림과 함께 적은 답도 보낸다고 알린다. */
+/** 툭AI 안내에 보내는 것이 늘면 번호를 올린다. 2부터 그림과 함께 적은 답도 보낸다고 알린다. */
 export const AI_NOTICE_VERSION = 2;
+/** 3부터 부적절한 그림을 거르려고 올리는 그림을 모두 보낸다고 알린다. */
+export const FILTER_NOTICE_VERSION = 3;
 
 export function cleanName(value: unknown, limit: number, message: Texts): string {
   const name = typeof value === "string" ? collapse(value) : "";
@@ -58,7 +60,7 @@ export async function saveConsent(
     if (typeof ai !== "boolean" || !Number.isInteger(seen)) throw invalid(ERRORS.BAD_REQUEST);
     await db`
       update profiles set ai_consent = ${ai}, ai_consent_at = ${now},
-        ai_notice_version = case when ${ai} then least(${seen as number}::int, ${AI_NOTICE_VERSION}::int)
+        ai_notice_version = case when ${ai} then least(${seen as number}::int, ${FILTER_NOTICE_VERSION}::int)
           else ai_notice_version end,
         ai_withdrawn_at = case
           when ${ai} then null
@@ -74,6 +76,9 @@ export async function myAccount(db: Db, userId: string) {
     select id as user_id, nickname, avatar_id, ai_consent,
       ai_withdrawn_at is null and (not ai_consent or ai_notice_version < ${AI_NOTICE_VERSION})
         as ai_notice_due,
+      -- 예전 앱은 3번 안내를 모른다. ai_notice_due를 켜면 안내 화면에서 나올 수 없으므로 따로 준다.
+      ai_withdrawn_at is null and (not ai_consent or ai_notice_version < ${FILTER_NOTICE_VERSION})
+        as filter_notice_due,
       terms_version is not distinct from ${TERMS_VERSION} as terms_agreed
     from profiles where id = ${userId} and deleted_at is null`;
   if (!row) throw notFound();

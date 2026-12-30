@@ -136,6 +136,7 @@ export class World {
       Promise.resolve(concepts.map((c) => version(`${c.keyword} ${language.at(-1)}`, c.liar_hint))),
     reviewVersions: (_, __, versions) => Promise.resolve(versions.map(() => null)),
     accepts: () => Promise.resolve(false),
+    isUnsafe: () => Promise.resolve(false),
     pick: (_, images) =>
       Promise.resolve({ candidate: images[0].candidate, comments: everyLanguage("멋져!") }),
     rate: () => Promise.resolve({ score: 77, comments: everyLanguage("귀여워!") }),
@@ -187,6 +188,7 @@ export class World {
         localize: (...a) => this.ai.localize(...a),
         reviewVersions: (...a) => this.ai.reviewVersions(...a),
         accepts: (...a) => this.ai.accepts(...a),
+        isUnsafe: (...a) => this.ai.isUnsafe(...a),
         pick: (...a) => this.ai.pick(...a),
         rate: (...a) => this.ai.rate(...a),
       },

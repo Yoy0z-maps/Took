@@ -7,6 +7,7 @@ import type { Sql } from "./db.ts";
 import { readDecorations } from "./domain/decorations.ts";
 import { MAX_BYTES, processDrawing } from "./domain/drawing.ts";
 import { parseStrokes } from "./domain/games.ts";
+import { rasterize } from "./domain/raster.ts";
 import { DomainError, invalid, notFound } from "./errors.ts";
 import { ERRORS, type Language, parseLanguage } from "./i18n.ts";
 import type { PushService } from "./expoPush.ts";
@@ -17,6 +18,7 @@ import { runNextJob } from "./services/aiJobs.ts";
 import * as avatars from "./services/avatars.ts";
 import * as blocks from "./services/blocks.ts";
 import * as comments from "./services/comments.ts";
+import { BLOCKED_DRAWING, requireSafeDrawing } from "./services/filter.ts";
 import * as friends from "./services/friends.ts";
 import { stockPrompts } from "./services/gamePrompts.ts";
 import * as gameReview from "./services/gameReview.ts";
@@ -102,6 +104,32 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     c.set("language", languageHeader(c) ?? "ko");
     await next();
   });
+
+  const requireSafe = (c: Context<Env>, image: Uint8Array) =>
+    requireSafeDrawing(
+      sql,
+      deps.gameAi,
+      c.get("userId"),
+      c.req.header("X-Took-Time-Zone"),
+      image,
+    );
+  // 검사를 기다리는 동안 그룹을 잠그지 않도록 저장하기 전에 확인한다.
+  const safeDrawing = async (c: Context<Env>) => {
+    const drawing = processDrawing(await uploadedFile(c));
+    await requireSafe(c, drawing.original);
+    return drawing;
+  };
+  /** 시간을 재는 게임에서 그림이 걸리면 다시 시작할 수 있게 한다. */
+  const orStartOver = async <T>(c: Context<Env>, check: Promise<T>): Promise<T> => {
+    try {
+      return await check;
+    } catch (e) {
+      if (e instanceof DomainError && e.code === BLOCKED_DRAWING) {
+        await sql.begin((tx) => games.startOver(tx, c.get("userId"), id(c, "game"), now()));
+      }
+      throw e;
+    }
+  };
 
   v1.get("/me", async (c) => {
     await groups.saveLanguage(sql, c.get("userId"), languageHeader(c));
@@ -284,7 +312,7 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   });
   v1.post("/turns/:turn/drawing", async (c) => {
     const key = idempotencyKey(c);
-    const drawing = processDrawing(await uploadedFile(c));
+    const drawing = await safeDrawing(c);
     const done = await sql.begin((tx) =>
       turns.submit(tx, store, c.get("userId"), id(c, "turn"), drawing, key, now())
     );
@@ -324,7 +352,7 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
     );
   });
   v1.post("/games/:game/drawing", async (c) => {
-    const drawing = processDrawing(await uploadedFile(c));
+    const drawing = await orStartOver(c, safeDrawing(c));
     await sql.begin((tx) =>
       games.submitGame(tx, store, c.get("userId"), id(c, "game"), drawing, now())
     );
@@ -332,6 +360,7 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   });
   v1.post("/games/:game/strokes", async (c) => {
     const strokes = parseStrokes((await body(c)).strokes);
+    await orStartOver(c, requireSafe(c, rasterize(strokes, 512)));
     await sql.begin((tx) =>
       games.submitGame(tx, store, c.get("userId"), id(c, "game"), strokes, now())
     );
@@ -422,7 +451,7 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   // 그림의 ID는 앱이 만들어 보낸다. 다시 보내도 하나만 남는다.
   v1.put("/people/:user/portraits/:post", async (c) => {
     const [friend, post] = [id(c, "user"), id(c, "post")];
-    const drawing = processDrawing(await uploadedFile(c));
+    const drawing = await safeDrawing(c);
     await posts.addPortrait(sql, store, me(c), friend, post, drawing, now());
     return c.body(null, 204);
   });
@@ -432,7 +461,7 @@ export function createApp({ sql, store, now, random, ...deps }: Deps) {
   );
   v1.put("/stories/:post", async (c) => {
     const post = id(c, "post");
-    const drawing = processDrawing(await uploadedFile(c));
+    const drawing = await safeDrawing(c);
     // 꾸미지 않는 앱도 있다. 그림을 읽을 때 폼을 이미 읽어 두어 다시 읽어도 된다.
     const { decorations } = await c.req.parseBody();
     const added = decorations === undefined ? [] : readDecorations(parsed(decorations));

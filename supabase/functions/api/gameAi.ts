@@ -42,6 +42,8 @@ export interface GameAi {
   ): Promise<(string | null)[]>;
   /** 릴레이의 마지막 추측을 정답으로 볼 만큼 뜻이 비슷한가. 이름은 받지 않는다. */
   accepts(answers: string[], guess: string): Promise<boolean>;
+  /** 선정적이거나 잔인하거나 자해를 그린 그림인가. 그림 말고는 아무것도 받지 않는다. */
+  isUnsafe(png: Uint8Array): Promise<boolean>;
   /** 그림 대결에서 하나를 고른다. 이름, 투표 결과는 받지 않는다. */
   pick(
     keywords: Keywords,
@@ -102,9 +104,10 @@ const subject = (keywords: Keywords) =>
 const commentsOf = (languages: Language[]) =>
   record(Object.fromEntries(languages.map((l) => [l, text])));
 
+const dataUrl = (png: Uint8Array) => `data:image/png;base64,${Buffer.from(png).toString("base64")}`;
 const picture = (png: Uint8Array): OpenAI.Responses.ResponseInputImage => ({
   type: "input_image",
-  image_url: `data:image/png;base64,${Buffer.from(png).toString("base64")}`,
+  image_url: dataUrl(png),
   detail: "auto",
 });
 
@@ -133,6 +136,17 @@ function verdicts(count: number, reviews: { number: number; ok: boolean; reason:
 
 /** 답을 낸 사람이 화면에서 기다리는 시간. 넘으면 똑같은 답만 인정한다. */
 const GUESS_TIMEOUT = 10_000;
+/** 그림을 낸 사람이 기다리는 시간. 한 번 다시 물어보고, 그래도 답이 없으면 검사하지 않고 받는다. */
+const CHECK_TIMEOUT = 5_000;
+/** 그림에서 볼 수 있는 종류를 모두 막는다. 손그림으로 재 보니 칼싸움은 0.001, 피 흘리며 찔린 그림은 0.77이었다. */
+const UNSAFE = [
+  "sexual",
+  "violence",
+  "violence/graphic",
+  "self-harm",
+  "self-harm/intent",
+  "self-harm/instructions",
+] as const;
 
 export function openAiGames(apiKey: string, model: string): GameAi {
   // 실패하면 작업이 나중에 다시 부르므로 여기서는 재시도하지 않는다.
@@ -291,6 +305,13 @@ export function openAiGames(apiKey: string, model: string): GameAi {
         { timeout: GUESS_TIMEOUT },
       );
       return same;
+    },
+    async isUnsafe(png) {
+      const { results } = await client().moderations.create({
+        model: "omni-moderation-latest",
+        input: [{ type: "image_url", image_url: { url: dataUrl(png) } }],
+      }, { timeout: CHECK_TIMEOUT, maxRetries: 1 });
+      return results.some((r) => UNSAFE.some((kind) => r.categories[kind]));
     },
     async pick(keywords, images, languages) {
       const verdict = await ask(

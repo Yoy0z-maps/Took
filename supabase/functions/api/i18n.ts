@@ -338,6 +338,13 @@ export const ERRORS = {
     "zh-Hans": "内容包含脏话、色情或歧视性词语，请修改后再试。",
     "zh-Hant": "內容包含髒話、色情或歧視性字眼，請修改後再試一次。",
   },
+  BLOCKED_DRAWING: {
+    ko: "선정적이거나 잔인해 보이는 그림은 올릴 수 없어요. 고쳐서 다시 보내 주세요.",
+    en: "Drawings that look sexual or gory can't be posted. Please change it and try again.",
+    ja: "性的または残酷に見える絵は投稿できません。直してからもう一度送ってください。",
+    "zh-Hans": "看起来色情或血腥的画不能发布，请修改后再试。",
+    "zh-Hant": "看起來色情或血腥的畫不能發布，請修改後再試一次。",
+  },
   BAD_STROKES: {
     ko: "그림 형식이 올바르지 않아요.",
     en: "Something was wrong with that drawing.",

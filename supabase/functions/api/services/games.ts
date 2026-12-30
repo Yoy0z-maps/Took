@@ -315,6 +315,14 @@ export async function start(db: Db, userId: string, sessionId: string, now: Date
   return { draw_ms_left: drawMsLeft(session.mode, startedAt, now), submit_by: until };
 }
 
+/** 거른 그림 대신 처음부터 다시 그릴 수 있게, 시작하기 전으로 되돌린다. */
+export async function startOver(db: Db, userId: string, sessionId: string, now: Date) {
+  const { session, player } = await lockMine(db, userId, sessionId);
+  requireActive(session, player, now);
+  await db`
+    update game_players set started_at = null, submit_by = null where id = ${player.id}`;
+}
+
 export async function submitGame(
   db: Db,
   store: DrawingStore,
