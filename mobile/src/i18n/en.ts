@@ -111,7 +111,7 @@ export const en: Texts = {
       notice: [
         'Recipient: Kikliko, Inc. (KLIPY, US) and its advertising partners',
         'When: when you search for GIFs or see an ad',
-        'Information: search words, IP address, a random number made by the app, phone maker and model, OS version, screen size, ads you see or tap',
+        'Information: search words, language, IP address, a random number made by the app, phone maker and model, OS version, screen size and resolution, in-app browser information, ads you see or tap',
         'Purpose: personalized ads, measuring and settling ad performance',
         'Kept for: as long as KLIPY and its advertising partners need it',
         'You can use GIFs without agreeing.',
