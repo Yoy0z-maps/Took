@@ -167,6 +167,7 @@ export const ja: Texts = {
     language: '言語',
     languageName: '日本語',
     info: '情報',
+    licenses: 'オープンソースライセンス',
     version: 'アプリのバージョン',
     saveName: 'ニックネームを変える',
     noNotices: 'お知らせはまだありません。',

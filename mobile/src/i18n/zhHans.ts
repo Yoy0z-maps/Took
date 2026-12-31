@@ -167,6 +167,7 @@ export const zhHans: Texts = {
     language: '语言',
     languageName: '简体中文',
     info: '关于',
+    licenses: '开源许可证',
     version: '应用版本',
     saveName: '修改昵称',
     noNotices: '还没有公告。',

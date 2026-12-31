@@ -5,7 +5,7 @@ import { Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'rea
 import { SketchBox } from '@/components/sketch';
 import { Note, Screen } from '@/components/ui';
 import { t } from '@/i18n';
-import { openPrivacy, openTerms } from '@/lib/legal';
+import { openLicenses, openPrivacy, openTerms } from '@/lib/legal';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { DOT, HAND, INK, RED, SOFT } from '@/theme';
@@ -43,6 +43,7 @@ export default function Settings() {
         <Item label={t.titles.notices} onPress={() => router.push('/notices')} />
         <Item label={t.join.terms} onPress={openTerms} />
         <Item label={t.join.privacy} onPress={openPrivacy} />
+        <Item label={t.app.licenses} onPress={openLicenses} />
         <Item label={t.app.version} value={Constants.expoConfig?.version} />
       </Section>
       <Section>

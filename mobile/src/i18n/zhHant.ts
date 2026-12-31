@@ -168,6 +168,7 @@ export const zhHant: Texts = {
     language: '語言',
     languageName: '繁體中文',
     info: '關於',
+    licenses: '開放原始碼授權',
     version: 'App 版本',
     saveName: '更改暱稱',
     noNotices: '還沒有公告。',

@@ -166,6 +166,7 @@ export const ko = {
     language: '언어',
     languageName: '한국어',
     info: '정보',
+    licenses: '오픈소스 라이선스',
     version: '앱 버전',
     saveName: '닉네임 바꾸기',
     noNotices: '아직 공지가 없어요.',

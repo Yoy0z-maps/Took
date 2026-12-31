@@ -6,3 +6,5 @@ const open = (page: string) => WebBrowser.openBrowserAsync(`https://www.yoy0z-ma
 
 export const openTerms = () => open('terms-of-use');
 export const openPrivacy = () => open('privacy');
+/** 앱에 들어간 오픈소스의 저작권 표시. 라이브러리나 글꼴을 바꾸면 web/licenses도 고친다. */
+export const openLicenses = () => WebBrowser.openBrowserAsync('https://yoy0z-maps.github.io/Took/licenses/');

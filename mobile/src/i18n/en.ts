@@ -169,6 +169,7 @@ export const en: Texts = {
     language: 'Language',
     languageName: 'English',
     info: 'About',
+    licenses: 'Open source licenses',
     version: 'App version',
     saveName: 'Change nickname',
     noNotices: 'No news yet.',
