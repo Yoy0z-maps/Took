@@ -8,6 +8,7 @@ import { PostBy } from '@/components/Posts';
 import { SketchPage } from '@/components/sketch';
 import { Body, Button, Drawing, Loading, Note, Problem, Screen, TextButton, useAction } from '@/components/ui';
 import { t } from '@/i18n';
+import { useAge } from '@/lib/age';
 import { api } from '@/lib/api';
 import { openReport } from '@/lib/safety';
 import { type Post, usePostComments } from '@/lib/social';
@@ -81,6 +82,7 @@ export default function StoryScreen() {
 function Story({ story, reload }: { story: Post; reload: () => Promise<void> }) {
   const source = usePostComments(story.id);
   const { busy, error, run } = useAction();
+  const { gifs } = useAge();
   useEffect(() => {
     // 본 표시를 못 남겨도 스토리는 볼 수 있다.
     if (!story.seen) api.markSeen(story.id).catch((e) => console.warn('본 표시를 남기지 못했습니다.', e));
@@ -103,6 +105,9 @@ function Story({ story, reload }: { story: Post; reload: () => Promise<void> }) 
 
   return (
     <>
+      {gifs === 'ask' && story.decorations?.some((d) => d.kind === 'GIF') ? (
+        <TextButton label={t.age.toSee} onPress={() => router.push('/settings/age')} />
+      ) : null}
       {story.mine ? (
         <>
           <Note>{t.stories.views(story.views ?? 0)}</Note>

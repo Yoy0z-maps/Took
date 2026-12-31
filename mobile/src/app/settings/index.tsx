@@ -5,6 +5,7 @@ import { Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'rea
 import { SketchBox } from '@/components/sketch';
 import { Note, Screen } from '@/components/ui';
 import { t } from '@/i18n';
+import { useAge } from '@/lib/age';
 import { openLicenses, openPrivacy, openTerms } from '@/lib/legal';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -14,6 +15,7 @@ import { forgetDevice, pushAllowed } from '@/push';
 /** 설정. 계정 관리, 앱 설정, 정보를 묶음으로 보여 준다. */
 export default function Settings() {
   const { profile } = useSession();
+  const { born } = useAge();
   const allowed = usePushAllowed();
   const phone = () => Linking.openSettings();
   const logOut = () =>
@@ -38,6 +40,7 @@ export default function Settings() {
       <Section title={t.app.phone}>
         <Item label={t.app.notifications} value={allowed ? t.app.on : t.app.off} onPress={phone} />
         <Item label={t.app.language} value={t.app.languageName} onPress={phone} />
+        <Item label={t.age.title} value={born ? t.age.born(born.year, born.month) : t.age.unset} onPress={() => router.push('/settings/age')} />
       </Section>
       <Section title={t.app.info}>
         <Item label={t.titles.notices} onPress={() => router.push('/notices')} />

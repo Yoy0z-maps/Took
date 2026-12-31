@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { type PropsWithChildren, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
@@ -6,6 +7,7 @@ import { GifPicker } from '@/components/GifPicker';
 import { SketchBox, SketchPage } from '@/components/sketch';
 import { Field, Note } from '@/components/ui';
 import { t } from '@/i18n';
+import { useAge } from '@/lib/age';
 import { type Decoration, type Draft, fit, MAX_DECORATIONS, MAX_GIFS, type Move, moved } from '@/lib/decorations';
 import { hasGifs } from '@/lib/klipy';
 import { CRAYON, HAND, INK } from '@/theme';
@@ -35,6 +37,7 @@ interface Props extends PropsWithChildren {
 /** 그림(children) 위에 글자, 이모지, GIF를 붙이고 손가락으로 옮기고 키우고 돌린다. */
 export function Decorator({ children, items, onChange, locked = false }: Props) {
   const size = usePageSize();
+  const { gifs, ads } = useAge();
   const [selected, setSelected] = useState<number | null>(null);
   const [open, setOpen] = useState<'emoji' | 'gif' | null>(null);
   const boxes = useRef(new Map<number, { width: number; height: number }>());
@@ -134,7 +137,7 @@ export function Decorator({ children, items, onChange, locked = false }: Props) 
       <View style={styles.row}>
         {chip(t.decorate.addText, () => add({ kind: 'TEXT', ...place(0.11), text: '', color: COLORS[2], fill: false }), { off: full })}
         {chip(t.decorate.addEmoji, () => setOpen(open === 'emoji' ? null : 'emoji'), { on: open === 'emoji', off: full })}
-        {hasGifs ? chip(t.decorate.addGif, () => setOpen('gif'), { off: full || gifsFull }) : null}
+        {hasGifs && gifs !== 'blocked' ? chip(t.decorate.addGif, () => (gifs === 'ok' ? setOpen('gif') : router.push('/settings/age')), { off: full || gifsFull }) : null}
       </View>
       {open === 'emoji' && !full ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.scroll}>
@@ -206,8 +209,8 @@ export function Decorator({ children, items, onChange, locked = false }: Props) 
       ) : (
         <Note>{t.decorate.how}</Note>
       )}
-      {open === 'gif' ? (
-        <GifPicker onClose={() => setOpen(null)} onPick={({ id, url, ratio }) => add({ kind: 'GIF', ...place(0.45), id, url, ratio })} />
+      {open === 'gif' && gifs === 'ok' ? (
+        <GifPicker ads={ads} onClose={() => setOpen(null)} onPick={({ id, url, ratio }) => add({ kind: 'GIF', ...place(0.45), id, url, ratio })} />
       ) : null}
     </>
   );

@@ -1,7 +1,8 @@
 import { Image, type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import { t } from '@/i18n';
+import { useAge } from '@/lib/age';
 import { type Decoration, type Draft, isLight } from '@/lib/decorations';
-import { CRAYON, HAND, INK } from '@/theme';
+import { CRAYON, HAND, INK, SOFT } from '@/theme';
 
 interface ItemProps {
   item: Decoration;
@@ -15,12 +16,20 @@ interface ItemProps {
 function Item({ item, size, selected = false, onLayout }: ItemProps) {
   const at = { width: size, height: size, left: (item.x - 0.5) * size, top: (item.y - 0.5) * size };
   const font = item.size * size;
+  const { gifs } = useAge();
   // 손글씨 글꼴에 맞춘 줄 높이에서는 이모지 아래가 잘릴 수 있어 휴대폰의 글꼴로 보여 준다.
   const hand = item.kind === 'GIF' || !item.text || /[\p{L}\p{N}]/u.test(item.text);
   return (
     <View pointerEvents="none" style={[styles.item, at, { transform: [{ rotate: `${item.angle}deg` }] }]}>
       <View onLayout={onLayout} style={selected && styles.selected}>
-        {item.kind === 'GIF' ? (
+        {item.kind === 'GIF' && gifs !== 'ok' ? (
+          // 나이가 어리거나 아직 동의하지 않았으면 KLIPY에서 파일을 받지 않고 자리만 보여 준다.
+          <View accessibilityLabel={t.decorate.gif} style={[styles.hidden, { width: font, aspectRatio: item.ratio }]}>
+            <Text allowFontScaling={false} style={{ fontFamily: HAND, fontSize: font * 0.25, color: SOFT }}>
+              GIF
+            </Text>
+          </View>
+        ) : item.kind === 'GIF' ? (
           <Image accessibilityLabel={t.decorate.gif} source={{ uri: item.url }} style={{ width: font, aspectRatio: item.ratio }} />
         ) : (
           <Text
@@ -89,6 +98,7 @@ export function EditableDecorations({ items, size, selected, onSize }: EditableP
 const styles = StyleSheet.create({
   layer: { ...StyleSheet.absoluteFill, overflow: 'hidden', borderRadius: 14 },
   item: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  hidden: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: SOFT, borderRadius: 8, backgroundColor: 'white' },
   // 자리를 차지하지 않아야 고를 때 움직이지 않는다.
   selected: { outlineWidth: 2, outlineStyle: 'dashed', outlineColor: CRAYON.blue, outlineOffset: 3 },
 });

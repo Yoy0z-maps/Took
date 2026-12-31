@@ -87,6 +87,7 @@ function Navigation() {
         <Stack.Screen name="settings/index" options={{ title: t.common.settings }} />
         <Stack.Screen name="settings/profile" options={{ title: t.titles.profile }} />
         <Stack.Screen name="settings/draw" options={{ title: t.titles.drawProfile }} />
+        <Stack.Screen name="settings/age" options={{ title: t.age.title }} />
         <Stack.Screen name="settings/blocks" options={{ title: t.safety.list }} />
         <Stack.Screen name="report" options={{ title: t.safety.title }} />
         <Stack.Screen name="settings/delete" options={{ title: t.titles.deleteAccount }} />
